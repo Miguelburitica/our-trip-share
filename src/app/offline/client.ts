@@ -1,6 +1,6 @@
 "use client";
 
-import { recordExpenseAction, uploadReceiptAction } from "@/app/t/[tripId]/actions";
+import { recordExpenseAction, uploadReceiptAction } from "@/app/[lang]/t/[tripId]/actions";
 import { pendingStore } from "./pending-store";
 import { flushPending, type PendingExpense, type SyncApi, type SyncReport } from "./sync";
 

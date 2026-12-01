@@ -29,14 +29,14 @@ export class SplitGroup {
     ctx: Context,
     existing: ReadonlyArray<SplitGroup>,
   ): SplitGroup {
-    if (ctx.trip.status === "closed") throw invalidState("El viaje está cerrado");
+    if (ctx.trip.status === "closed") throw invalidState("trip_closed");
     const name = input.name.trim().replace(/\s+/g, " ");
-    if (!name || name.length > MAX_GROUP_NAME) throw validationError(`Ponle un nombre de hasta ${MAX_GROUP_NAME} letras`);
-    if (existing.some((g) => key(g.name) === key(name))) throw validationError("Ya hay un grupo con ese nombre");
-    if (existing.length >= MAX_GROUPS_PER_TRIP) throw validationError(`Máximo ${MAX_GROUPS_PER_TRIP} grupos por viaje`);
+    if (!name || name.length > MAX_GROUP_NAME) throw validationError("group_name_invalid", { max: MAX_GROUP_NAME });
+    if (existing.some((g) => key(g.name) === key(name))) throw validationError("group_name_taken");
+    if (existing.length >= MAX_GROUPS_PER_TRIP) throw validationError("groups_too_many", { max: MAX_GROUPS_PER_TRIP });
     const seatIds = [...new Set(input.seatIds)];
-    if (seatIds.some((id) => !isTripSeat(ctx.trip, id))) throw validationError("Hay alguien que no es de este viaje");
-    if (seatIds.length < 2) throw validationError("Un grupo necesita al menos 2 personas");
+    if (seatIds.some((id) => !isTripSeat(ctx.trip, id))) throw validationError("group_seat_not_in_trip");
+    if (seatIds.length < 2) throw validationError("group_too_small");
     return new SplitGroup({ id: input.id, tripId: ctx.trip.tripId, name, seatIds, createdBy: ctx.actor, createdAt: ctx.now });
   }
 
@@ -47,7 +47,7 @@ export class SplitGroup {
   /** Its creator or a trip admin may delete it. */
   assertCanDelete(ctx: Context): void {
     if (this.props.createdBy !== ctx.actor && !isAdminSeat(ctx.trip, ctx.actor)) {
-      throw forbidden("Solo quien creó el grupo o un admin puede borrarlo");
+      throw forbidden("group_delete_forbidden");
     }
   }
 

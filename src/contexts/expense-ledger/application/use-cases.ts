@@ -38,7 +38,7 @@ function manualRate(rate: string): string {
     FxRate.parse(rate);
     return rate;
   } catch {
-    throw validationError("Escribe la tasa como un número, por ejemplo 3.900");
+    throw validationError("rate_invalid");
   }
 }
 
@@ -170,9 +170,9 @@ export class ExpenseLedgerUseCases {
 
   private async context(principalId: PrincipalId, tripId: TripId): Promise<Context> {
     const trip = await this.deps.membership.getTripView(tripId);
-    if (!trip) throw notFound("No encontramos ese viaje");
+    if (!trip) throw notFound("trip_not_found");
     const actor = await this.deps.membership.seatOf(tripId, principalId);
-    if (!actor) throw forbidden("No eres parte de este viaje");
+    if (!actor) throw forbidden("not_a_member");
     return { actor, trip, now: this.deps.clock.now() };
   }
 
@@ -262,13 +262,13 @@ export class ExpenseLedgerUseCases {
   approveHeldChange(principalId: PrincipalId, tripId: TripId, id: string): Promise<Result<void>> {
     return attempt(async () => {
       const ctx = await this.context(principalId, tripId);
-      if (!isAdminSeat(ctx.trip, ctx.actor)) throw forbidden("Solo el organizador o un admin aprueba cambios");
+      if (!isAdminSeat(ctx.trip, ctx.actor)) throw forbidden("held_approve_admin_only");
       const held = this.deps.held ? await this.deps.held.get(tripId, id) : null;
-      if (!held) throw notFound("Ese cambio ya no está pendiente");
+      if (!held) throw notFound("held_not_pending");
       const current = held.baseVersion === null ? null : await this.deps.expenses.get(held.expenseId);
       if (held.baseVersion !== null && current?.moneyVersion !== held.baseVersion) {
         await this.deps.held!.delete(tripId, id);
-        throw conflict("El gasto cambió mientras tanto; el cambio se descartó");
+        throw conflict("held_stale");
       }
       const proposed = Expense.fromPrimitives(held.proposed);
       await this.deps.expenses.save(proposed, held.baseVersion);
@@ -282,8 +282,8 @@ export class ExpenseLedgerUseCases {
     return attempt(async () => {
       const ctx = await this.context(principalId, tripId);
       const held = this.deps.held ? await this.deps.held.get(tripId, id) : null;
-      if (!held) throw notFound("Ese cambio ya no está pendiente");
-      if (held.by !== ctx.actor && !isAdminSeat(ctx.trip, ctx.actor)) throw forbidden("Solo un admin o quien lo hizo puede descartarlo");
+      if (!held) throw notFound("held_not_pending");
+      if (held.by !== ctx.actor && !isAdminSeat(ctx.trip, ctx.actor)) throw forbidden("held_reject_forbidden");
       await this.deps.held!.delete(tripId, id);
     });
   }
@@ -295,7 +295,7 @@ export class ExpenseLedgerUseCases {
 
   private async load(tripId: TripId, expenseId: ExpenseId): Promise<Expense> {
     const expense = await this.deps.expenses.get(expenseId);
-    if (!expense || expense.tripId !== tripId) throw notFound("No encontramos ese gasto");
+    if (!expense || expense.tripId !== tripId) throw notFound("expense_not_found");
     return expense;
   }
 
@@ -336,7 +336,7 @@ export class ExpenseLedgerUseCases {
   quoteRate(principalId: PrincipalId, tripId: TripId, currency: string): Promise<Result<{ rate: string | null }>> {
     return attempt(async () => {
       const ctx = await this.context(principalId, tripId);
-      if (!isCurrencyCode(currency)) throw validationError("Moneda no soportada");
+      if (!isCurrencyCode(currency)) throw validationError("currency_unsupported");
       const fx = await this.fetchFx(currency, ctx.trip.baseCurrency, ctx.now);
       return { rate: currency === ctx.trip.baseCurrency ? "1" : fx?.kind === "rate" ? fx.rate : null };
     });
@@ -358,14 +358,14 @@ export class ExpenseLedgerUseCases {
       const ctx = await this.context(principalId, tripId);
       const expense = await this.load(tripId, expenseId);
       const m = expense.money?.props;
-      if (!m || m.currency === ctx.trip.baseCurrency) throw invalidState("Este gasto está en la moneda del viaje");
+      if (!m || m.currency === ctx.trip.baseCurrency) throw invalidState("expense_in_base_currency");
       const fx: FxInput | undefined =
         input.cardCharge != null
           ? { kind: "card_charge", baseAmount: input.cardCharge }
           : input.rate != null
             ? { kind: "rate", rate: manualRate(input.rate), source: "manual" }
             : await this.fetchFx(m.currency, ctx.trip.baseCurrency, expense.occurredAt);
-      if (!fx) throw invalidState("No pudimos traer la tasa. Escribe lo que cobró la tarjeta.");
+      if (!fx) throw invalidState("rate_unavailable");
       const effect = expense.effect;
       expense.changeMoney(expectedVersion, { currency: m.currency, amount: m.amount, fx }, ctx);
       const held = await this.commit("edited", expense, ctx, effect, expectedVersion);
@@ -392,7 +392,7 @@ export class ExpenseLedgerUseCases {
     return attempt(async () => {
       const ctx = await this.context(principalId, tripId);
       if (input.clientId !== undefined) {
-        if (!UUID.test(input.clientId)) throw validationError("Identificador de gasto inválido");
+        if (!UUID.test(input.clientId)) throw validationError("expense_client_id_invalid");
         const already = await this.alreadyRecorded(tripId, ExpenseId(input.clientId), ctx);
         if (already) return { expense: already, warnings: [] };
       }
@@ -411,7 +411,7 @@ export class ExpenseLedgerUseCases {
   private async alreadyRecorded(tripId: TripId, id: ExpenseId, ctx: Context): Promise<ExpenseDTO | null> {
     const stored = await this.deps.expenses.get(id);
     if (stored) {
-      if (stored.tripId !== tripId) throw validationError("Identificador de gasto inválido");
+      if (stored.tripId !== tripId) throw validationError("expense_client_id_invalid");
       return { ...toExpenseDTO(stored, ctx.actor), held: false };
     }
     const waiting = (await this.deps.held?.list(tripId))?.find((h) => h.expenseId === id && h.kind === "created");
@@ -495,7 +495,7 @@ export class ExpenseLedgerUseCases {
   ): Promise<Result<ReceiptPrefill & { receiptPath: string; read: boolean }>> {
     return attempt(async () => {
       const ctx = await this.context(principalId, tripId);
-      if (ctx.trip.status === "closed") throw invalidState("El viaje está cerrado");
+      if (ctx.trip.status === "closed") throw invalidState("trip_closed");
       assertReceiptImage(image);
       const reader = this.deps.reader;
       // Reading uses the photo as uploaded; storing keeps a small copy. Both at once.
@@ -518,7 +518,7 @@ export class ExpenseLedgerUseCases {
   uploadReceipt(principalId: PrincipalId, tripId: TripId, image: ReceiptImage): Promise<Result<{ receiptPath: string }>> {
     return attempt(async () => {
       const ctx = await this.context(principalId, tripId);
-      if (ctx.trip.status === "closed") throw invalidState("El viaje está cerrado");
+      if (ctx.trip.status === "closed") throw invalidState("trip_closed");
       assertReceiptImage(image);
       return { receiptPath: await this.storeReceipt(tripId, image) };
     });
@@ -539,7 +539,7 @@ export class ExpenseLedgerUseCases {
     return attempt(async () => {
       const ctx = await this.context(principalId, tripId);
       const expense = await this.load(tripId, expenseId);
-      if (expense.status === "deleted") throw notFound("Este gasto fue borrado");
+      if (expense.status === "deleted") throw notFound("expense_deleted");
       const p = expense.toPrimitives();
       return {
         ...toExpenseDTO(expense, ctx.actor),
@@ -557,7 +557,7 @@ export class ExpenseLedgerUseCases {
       const expense = await this.load(tripId, expenseId);
       const path = expense.toPrimitives().receiptPaths[index];
       const url = path ? await this.deps.receipts.signedUrl(path) : null;
-      if (!url) throw notFound("Este gasto no tiene soporte");
+      if (!url) throw notFound("receipt_missing");
       return url;
     });
   }
@@ -588,7 +588,7 @@ export class ExpenseLedgerUseCases {
     return attempt(async () => {
       const ctx = await this.context(principalId, tripId);
       const group = (await this.deps.splitGroups.listByTrip(tripId)).find((g) => g.id === id);
-      if (!group) throw notFound("No encontramos ese grupo");
+      if (!group) throw notFound("group_not_found");
       group.assertCanDelete(ctx);
       await this.deps.splitGroups.delete(tripId, id);
     });

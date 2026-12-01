@@ -68,7 +68,7 @@ export interface RecordExpenseInput extends MoneyInput {
 
 const cleanText = (value: string | null | undefined, max: number) => {
   const v = value?.trim().replace(/\s+/g, " ") ?? "";
-  if (v.length > max) throw validationError("Texto demasiado largo");
+  if (v.length > max) throw validationError("text_too_long");
   return v || null;
 };
 
@@ -103,7 +103,7 @@ export class Expense {
   /** Receipt-first capture: a photo and no amount. Doesn't affect balances. */
   static draft(input: { id: ExpenseId; receiptPath: string; occurredAt?: Date }, ctx: Context): Expense {
     Expense.assertWritable(ctx);
-    if (!input.receiptPath) throw validationError("El borrador necesita la foto del recibo");
+    if (!input.receiptPath) throw validationError("draft_needs_receipt");
     return new Expense({
       id: input.id,
       tripId: ctx.trip.tripId,
@@ -131,7 +131,7 @@ export class Expense {
 
   completeDraft(input: MoneyInput & { category?: Category; title?: string | null }, ctx: Context) {
     Expense.assertWritable(ctx);
-    if (this.props.status !== "draft") throw invalidState("Este gasto no es un borrador");
+    if (this.props.status !== "draft") throw invalidState("expense_not_draft");
     const money = Expense.buildMoney(this.props.id, input, ctx);
     this.props.money = money.props;
     this.props.moneyVersion = 1;
@@ -144,9 +144,9 @@ export class Expense {
   /** Replaces the whole money block, only if the editor saw the current version. */
   changeMoney(expectedVersion: number, input: MoneyInput, ctx: Context) {
     Expense.assertWritable(ctx);
-    if (this.props.status !== "complete" || !this.props.money) throw invalidState("Este gasto no se puede editar");
+    if (this.props.status !== "complete" || !this.props.money) throw invalidState("expense_not_editable");
     if (expectedVersion !== this.props.moneyVersion) {
-      throw conflict("Alguien editó este gasto mientras tanto", {
+      throw conflict("expense_edited_meanwhile", {
         expectedVersion,
         currentVersion: this.props.moneyVersion,
       });
@@ -171,7 +171,7 @@ export class Expense {
     const after = new Set(next.payerIds);
     const payerChanged = before.size !== after.size || [...before].some((p) => !after.has(p));
     if (payerChanged && !before.has(ctx.actor) && !after.has(ctx.actor) && !isAdminSeat(ctx.trip, ctx.actor)) {
-      throw forbidden("Solo quien pagó, el nuevo pagador o un admin puede cambiar quién pagó");
+      throw forbidden("payer_change_forbidden");
     }
     this.props.money = next.props;
     this.props.moneyVersion += 1;
@@ -183,7 +183,7 @@ export class Expense {
     ctx: Context,
   ) {
     Expense.assertWritable(ctx);
-    if (this.props.status === "deleted") throw invalidState("Este gasto fue borrado");
+    if (this.props.status === "deleted") throw invalidState("expense_deleted");
     if (patch.category !== undefined) this.props.category = Expense.category(patch.category);
     if (patch.title !== undefined) this.props.title = cleanText(patch.title, 80);
     if (patch.notes !== undefined) this.props.notes = cleanText(patch.notes, 500);
@@ -264,13 +264,13 @@ export class Expense {
   }
 
   private static assertWritable(ctx: Context) {
-    if (ctx.trip.status === "closed") throw invalidState("El viaje está cerrado");
-    if (!isTripSeat(ctx.trip, ctx.actor)) throw forbidden("No eres parte de este viaje");
+    if (ctx.trip.status === "closed") throw invalidState("trip_closed");
+    if (!isTripSeat(ctx.trip, ctx.actor)) throw forbidden("not_a_member");
   }
 
   private static category(value: string | undefined): Category {
     if (value === undefined) return "otro";
-    if (!(CATEGORIES as readonly string[]).includes(value)) throw validationError("Categoría desconocida");
+    if (!(CATEGORIES as readonly string[]).includes(value)) throw validationError("category_unknown");
     return value as Category;
   }
 
@@ -282,10 +282,10 @@ export class Expense {
       ...(split.method === "equal" ? split.participants : split.shares.map((s) => s.seatId)),
     ];
     for (const seatId of seats) {
-      if (!isTripSeat(ctx.trip, seatId)) throw validationError("Esa persona no está en el viaje", { seatId });
+      if (!isTripSeat(ctx.trip, seatId)) throw validationError("seat_not_in_trip", { seatId });
     }
     const owing = split.method === "equal" ? split.participants : split.shares.map((x) => x.seatId);
-    if (owing.some((seatId) => isPotSeat(ctx.trip, seatId))) throw validationError("La vaca paga, pero no le toca parte");
+    if (owing.some((seatId) => isPotSeat(ctx.trip, seatId))) throw validationError("pot_cannot_owe");
     return MoneyBlock.create({
       expenseId,
       currency: input.currency,

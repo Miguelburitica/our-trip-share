@@ -49,8 +49,8 @@ export interface MoneyBlockProps {
 
 const tieKey = (expenseId: ExpenseId, seatId: SeatId) => `${expenseId}:${seatId}`;
 
-function assertDistinct(ids: readonly SeatId[], label: string) {
-  if (new Set(ids).size !== ids.length) throw validationError(`${label} repetidos`);
+function assertDistinct(ids: readonly SeatId[], key: "participants_repeated" | "payers_repeated") {
+  if (new Set(ids).size !== ids.length) throw validationError(key);
 }
 
 /**
@@ -61,45 +61,45 @@ export class MoneyBlock {
   private constructor(readonly props: MoneyBlockProps) {}
 
   static create(input: MoneyBlockInput): MoneyBlock {
-    if (!isCurrencyCode(input.currency)) throw validationError("Moneda no soportada", { currency: input.currency });
+    if (!isCurrencyCode(input.currency)) throw validationError("currency_unsupported", { currency: input.currency });
     const currency = input.currency;
     const amount = assertUnits(input.amount);
-    if (amount <= 0) throw validationError("El monto debe ser mayor que cero");
+    if (amount <= 0) throw validationError("amount_positive");
 
     // --- shares
     let shareSeats: SeatId[];
     let shareAmounts: number[];
     if (input.split.method === "equal") {
       shareSeats = [...input.split.participants];
-      if (shareSeats.length === 0) throw validationError("Elige al menos una persona");
-      assertDistinct(shareSeats, "Participantes");
+      if (shareSeats.length === 0) throw validationError("split_needs_someone");
+      assertDistinct(shareSeats, "participants_repeated");
       shareAmounts = splitEqually(amount, shareSeats.map((s) => tieKey(input.expenseId, s)));
     } else {
       const shares = input.split.shares;
-      if (shares.length === 0) throw validationError("Elige al menos una persona");
+      if (shares.length === 0) throw validationError("split_needs_someone");
       shareSeats = shares.map((s) => s.seatId);
-      assertDistinct(shareSeats, "Participantes");
+      assertDistinct(shareSeats, "participants_repeated");
       shareAmounts = shares.map((s) => assertUnits(s.amount));
-      if (shareAmounts.some((a) => a < 0)) throw validationError("Las partes no pueden ser negativas");
+      if (shareAmounts.some((a) => a < 0)) throw validationError("shares_negative");
       const missing = amount - sum(shareAmounts);
-      if (missing !== 0) throw validationError("Las partes no suman el total", { missing });
+      if (missing !== 0) throw validationError("shares_dont_add_up", { missing });
     }
 
     // --- payers
-    if (input.payers.length === 0) throw validationError("¿Quién pagó?");
-    assertDistinct(input.payers.map((p) => p.seatId), "Pagadores");
+    if (input.payers.length === 0) throw validationError("payer_required");
+    assertDistinct(input.payers.map((p) => p.seatId), "payers_repeated");
     let payerAmounts: number[];
     if (input.payers.length === 1 && input.payers[0].amount === undefined) {
       payerAmounts = [amount];
     } else {
       payerAmounts = input.payers.map((p) => {
-        if (p.amount === undefined) throw validationError("Cada pagador necesita un monto");
+        if (p.amount === undefined) throw validationError("payer_amount_required");
         const a = assertUnits(p.amount);
-        if (a <= 0) throw validationError("Cada pagador debe pagar algo");
+        if (a <= 0) throw validationError("payer_amount_positive");
         return a;
       });
       const missing = amount - sum(payerAmounts);
-      if (missing !== 0) throw validationError("Los pagos no suman el total", { missing });
+      if (missing !== 0) throw validationError("payments_dont_add_up", { missing });
     }
     const payerSeats = input.payers.map((p) => p.seatId);
 

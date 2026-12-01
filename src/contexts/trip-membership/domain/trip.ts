@@ -64,21 +64,21 @@ export class Trip {
 
   static create(input: CreateTripInput): Trip {
     const name = normalizeName(input.name);
-    if (!name) throw validationError("El viaje necesita un nombre");
-    if (name.length > 80) throw validationError("El nombre es demasiado largo");
+    if (!name) throw validationError("trip_name_required");
+    if (name.length > 80) throw validationError("trip_name_too_long");
     if (!isCurrencyCode(input.baseCurrency)) {
-      throw validationError("Moneda no soportada", { currency: input.baseCurrency });
+      throw validationError("currency_unsupported", { currency: input.baseCurrency });
     }
     const startDate = input.startDate ?? null;
     const endDate = input.endDate ?? null;
     for (const d of [startDate, endDate]) {
-      if (d !== null && !ISO_DATE.test(d)) throw validationError("Fecha inválida", { date: d });
+      if (d !== null && !ISO_DATE.test(d)) throw validationError("date_invalid", { date: d });
     }
     if (startDate && endDate && endDate < startDate) {
-      throw validationError("La fecha final es anterior a la inicial");
+      throw validationError("dates_reversed");
     }
     const creatorName = normalizeName(input.creator.displayName);
-    if (!creatorName) throw validationError("Tu nombre es obligatorio");
+    if (!creatorName) throw validationError("creator_name_required");
 
     const ownerId = input.newSeatId();
     const seats: Seat[] = [
@@ -177,13 +177,13 @@ export class Trip {
   }
   get owner(): Seat {
     const owner = this.seats.find((s) => s.role === "owner");
-    if (!owner) throw invalidState("Trip without owner");
+    if (!owner) throw invalidState("internal", { reason: "Trip without owner" });
     return owner;
   }
 
   seat(seatId: SeatId): Seat {
     const seat = this.seats.find((s) => s.id === seatId && !s.isPot);
-    if (!seat) throw notFound("Esa persona no está en el viaje", { seatId });
+    if (!seat) throw notFound("seat_not_in_trip", { seatId });
     return seat;
   }
 
@@ -195,7 +195,7 @@ export class Trip {
   /** Resolves and authorizes the acting member: linked and not pending. */
   actor(principalId: PrincipalId): Seat {
     const seat = this.seatOf(principalId);
-    if (!seat) throw forbidden("No eres parte de este viaje");
+    if (!seat) throw forbidden("not_a_member");
     return seat;
   }
 
@@ -209,9 +209,9 @@ export class Trip {
   addSeat(actorId: SeatId, displayName: string, newSeatId: SeatId): Seat {
     this.requireActiveMember(actorId);
     const name = normalizeName(displayName);
-    if (!name) throw validationError("El nombre es obligatorio");
+    if (!name) throw validationError("name_required");
     if (this.seats.some((s) => nameKey(s.displayName) === nameKey(name))) {
-      throw conflict("Ya hay alguien con ese nombre", { name });
+      throw conflict("name_taken", { name });
     }
     const seat = Trip.placeholder(newSeatId, name, actorId);
     this.seats.push(seat);
@@ -221,9 +221,9 @@ export class Trip {
   renameSeat(actorId: SeatId, seatId: SeatId, displayName: string) {
     this.requireActiveMember(actorId);
     const name = normalizeName(displayName);
-    if (!name) throw validationError("El nombre es obligatorio");
+    if (!name) throw validationError("name_required");
     if (this.seats.some((s) => s.id !== seatId && nameKey(s.displayName) === nameKey(name))) {
-      throw conflict("Ya hay alguien con ese nombre", { name });
+      throw conflict("name_taken", { name });
     }
     this.seat(seatId)._update({ displayName: name });
   }
@@ -235,14 +235,14 @@ export class Trip {
   issueInvite(actorId: SeatId, seatId: SeatId, tokenHash: string) {
     this.requireAdmin(actorId);
     const seat = this.seat(seatId);
-    if (seat.role === "owner") throw forbidden("No puedes reinvitar al organizador");
+    if (seat.role === "owner") throw forbidden("reinvite_owner");
     seat._update({ inviteTokenHash: tokenHash, pendingClaim: seat.isLinked ? seat.pendingClaim : null });
   }
 
   /** The seat a personal link points to, and whether that link was already used. */
   private inviteTarget(tokenHash: string): { seat: Seat; used: boolean } {
     const seat = this.seats.find((s) => s.inviteTokenHash === tokenHash || s.inviteTokenHash === USED + tokenHash);
-    if (!seat) throw forbidden("Este enlace ya no es válido");
+    if (!seat) throw forbidden("link_invalid");
     return { seat, used: seat.inviteTokenHash !== tokenHash };
   }
 
@@ -266,7 +266,7 @@ export class Trip {
   claimWithInvite(tokenHash: string, principal: Principal): Seat {
     const { seat, used } = this.inviteTarget(tokenHash);
     if (seat.principalId === principal.id) return seat;
-    if (used) throw new DomainError("already_claimed", "Este lugar ya fue reclamado");
+    if (used) throw new DomainError("already_claimed", "seat_claimed");
     this.ensurePrincipalFree(principal.id, seat.id);
     seat._update({ link: { kind: principal.kind, principalId: principal.id }, pendingClaim: null, inviteTokenHash: USED + tokenHash });
     return seat;
@@ -277,14 +277,14 @@ export class Trip {
   /** Creates or rotates the trip's generic link; the previous QR stops working. */
   issueJoinLink(actorId: SeatId, token: string) {
     this.requireAdmin(actorId);
-    if (this.props.status === "closed") throw invalidState("El viaje está cerrado");
+    if (this.props.status === "closed") throw invalidState("trip_closed");
     this.props.joinToken = token;
   }
 
   /** Throws unless this is the trip's current generic link (and the trip is open). */
   assertJoinLink(token: string) {
-    if (!this.props.joinToken || this.props.joinToken !== token) throw forbidden("Este enlace ya no es válido");
-    if (this.props.status === "closed") throw invalidState("El viaje está cerrado");
+    if (!this.props.joinToken || this.props.joinToken !== token) throw forbidden("link_invalid");
+    if (this.props.status === "closed") throw invalidState("trip_closed");
   }
 
   /** The visitor's own pending request, if any. */
@@ -304,7 +304,7 @@ export class Trip {
     this.assertJoinLink(token);
     const name = normalizeName(displayName);
     if (this.seats.some((s) => nameKey(s.displayName) === nameKey(name))) {
-      throw validationError("Ya hay alguien con ese nombre; elígelo de la lista");
+      throw validationError("name_taken_pick");
     }
     this.pendingSeatOf(principal.id)?._update({ pendingClaim: null });
     return this.requestNewSeat(displayName, principal, newSeatId, now);
@@ -324,9 +324,9 @@ export class Trip {
   /** Generic link: creates a pending claim that sees nothing until approved. */
   requestClaim(seatId: SeatId, principal: Principal, now: Date) {
     const seat = this.seat(seatId);
-    if (seat.isLinked) throw new DomainError("already_claimed", "Este lugar ya fue reclamado");
+    if (seat.isLinked) throw new DomainError("already_claimed", "seat_claimed");
     if (seat.pendingClaim && seat.pendingClaim.principalId !== principal.id) {
-      throw new DomainError("already_claimed", "Alguien más está pidiendo este lugar");
+      throw new DomainError("already_claimed", "seat_claim_pending");
     }
     this.ensurePrincipalFree(principal.id, seat.id);
     seat._update({ pendingClaim: { principalId: principal.id, principalKind: principal.kind, requestedAt: now } });
@@ -335,7 +335,7 @@ export class Trip {
   /** "No estoy en la lista": a new seat with a pending claim. */
   requestNewSeat(displayName: string, principal: Principal, newSeatId: SeatId, now: Date): Seat {
     const name = normalizeName(displayName);
-    if (!name) throw validationError("El nombre es obligatorio");
+    if (!name) throw validationError("name_required");
     this.ensurePrincipalFree(principal.id, null);
     const seat = Trip.placeholder(newSeatId, name, null);
     seat._update({ pendingClaim: { principalId: principal.id, principalKind: principal.kind, requestedAt: now } });
@@ -347,11 +347,11 @@ export class Trip {
     const actor = this.requireActiveMember(actorId);
     const seat = this.seat(seatId);
     if (!actor.isAdmin && seat.createdBy !== actor.id) {
-      throw forbidden("Solo el organizador, un admin o quien agregó a esta persona puede aprobar");
+      throw forbidden("claim_approve_forbidden");
     }
     const claim = seat.pendingClaim;
-    if (!claim) throw invalidState("No hay una solicitud pendiente");
-    if (seat.isLinked) throw new DomainError("already_claimed", "Este lugar ya fue reclamado");
+    if (!claim) throw invalidState("claim_none");
+    if (seat.isLinked) throw new DomainError("already_claimed", "seat_claimed");
     this.ensurePrincipalFree(claim.principalId, seat.id);
     seat._update({ link: { kind: claim.principalKind, principalId: claim.principalId }, pendingClaim: null });
   }
@@ -359,8 +359,8 @@ export class Trip {
   rejectClaim(actorId: SeatId, seatId: SeatId) {
     const actor = this.requireActiveMember(actorId);
     const seat = this.seat(seatId);
-    if (!actor.isAdmin && seat.createdBy !== actor.id) throw forbidden("No puedes rechazar esta solicitud");
-    if (!seat.pendingClaim) throw invalidState("No hay una solicitud pendiente");
+    if (!actor.isAdmin && seat.createdBy !== actor.id) throw forbidden("claim_reject_forbidden");
+    if (!seat.pendingClaim) throw invalidState("claim_none");
     seat._update({ pendingClaim: null });
     // A seat the visitor created with "No estoy en la lista" goes away with the request.
     if (seat.createdBy === null && seat.role !== "owner" && !seat.isLinked) this.seats = this.seats.filter((x) => x !== seat);
@@ -370,24 +370,24 @@ export class Trip {
   unlinkSeat(actorId: SeatId, seatId: SeatId) {
     this.requireAdmin(actorId);
     const seat = this.seat(seatId);
-    if (seat.role === "owner") throw forbidden("No puedes desvincular al organizador");
+    if (seat.role === "owner") throw forbidden("unlink_owner");
     seat._update({ link: { kind: "none" }, pendingClaim: null });
   }
 
   setRole(actorId: SeatId, seatId: SeatId, role: Exclude<Role, "owner">) {
     const actor = this.requireActiveMember(actorId);
-    if (actor.role !== "owner") throw forbidden("Solo el organizador cambia roles");
+    if (actor.role !== "owner") throw forbidden("roles_owner_only");
     const seat = this.seat(seatId);
-    if (seat.role === "owner") throw forbidden("Para cambiar al organizador transfiere la propiedad");
+    if (seat.role === "owner") throw forbidden("role_owner_transfer");
     seat._update({ role });
   }
 
   transferOwnership(actorId: SeatId, toSeatId: SeatId) {
     const actor = this.requireActiveMember(actorId);
-    if (actor.role !== "owner") throw forbidden("Solo el organizador puede transferir el viaje");
+    if (actor.role !== "owner") throw forbidden("transfer_owner_only");
     const target = this.seat(toSeatId);
     if (!target.isActive || !target.isLinked) {
-      throw validationError("El nuevo organizador debe estar activo y haber entrado al viaje");
+      throw validationError("transfer_target_invalid");
     }
     actor._update({ role: "admin" });
     target._update({ role: "owner" });
@@ -396,8 +396,8 @@ export class Trip {
   markLeft(actorId: SeatId, seatId: SeatId) {
     const actor = this.requireActiveMember(actorId);
     const seat = this.seat(seatId);
-    if (actor.id !== seat.id && !actor.isAdmin) throw forbidden("No puedes marcar a otra persona");
-    if (seat.role === "owner") throw forbidden("Transfiere el viaje antes de salir");
+    if (actor.id !== seat.id && !actor.isAdmin) throw forbidden("mark_left_forbidden");
+    if (seat.role === "owner") throw forbidden("owner_cannot_leave");
     seat._update({ status: "left" });
   }
 
@@ -405,9 +405,9 @@ export class Trip {
   removeSeat(actorId: SeatId, seatId: SeatId, isUsed: boolean) {
     this.requireAdmin(actorId);
     const seat = this.seat(seatId);
-    if (seat.role === "owner") throw forbidden("No puedes quitar al organizador");
-    if (isUsed) throw invalidState("Esta persona ya tiene gastos; márcala como 'se fue'");
-    if (this.pot?.holderSeatId === seatId) throw invalidState("Esta persona guarda la vaca; pásasela a otro primero");
+    if (seat.role === "owner") throw forbidden("remove_owner");
+    if (isUsed) throw invalidState("seat_in_use");
+    if (this.pot?.holderSeatId === seatId) throw invalidState("seat_holds_pot");
     this.seats = this.seats.filter((s) => s.id !== seatId);
     if (this.props.hubSeatId === seatId) this.props.hubSeatId = null;
   }
@@ -422,8 +422,8 @@ export class Trip {
   /** "¿Van a hacer vaca?": adds the group kitty, kept by `holderSeatId`. One per trip. */
   createPot(actorId: SeatId, holderSeatId: SeatId, newSeatId: SeatId): Seat {
     this.requireAdmin(actorId);
-    if (this.props.status === "closed") throw invalidState("El viaje está cerrado");
-    if (this.pot) throw conflict("El viaje ya tiene vaca");
+    if (this.props.status === "closed") throw invalidState("trip_closed");
+    if (this.pot) throw conflict("pot_exists");
     this.requireHolder(holderSeatId);
     const pot = new Seat({
       id: newSeatId,
@@ -445,7 +445,7 @@ export class Trip {
   changePotHolder(actorId: SeatId, holderSeatId: SeatId) {
     this.requireAdmin(actorId);
     const pot = this.pot;
-    if (!pot) throw notFound("El viaje no tiene vaca");
+    if (!pot) throw notFound("pot_missing");
     this.requireHolder(holderSeatId);
     pot._update({ holderSeatId });
   }
@@ -454,53 +454,53 @@ export class Trip {
   removePot(actorId: SeatId, isUsed: boolean) {
     this.requireAdmin(actorId);
     const pot = this.pot;
-    if (!pot) throw notFound("El viaje no tiene vaca");
-    if (isUsed) throw invalidState("La vaca ya tiene movimientos; no se puede quitar");
+    if (!pot) throw notFound("pot_missing");
+    if (isUsed) throw invalidState("pot_in_use");
     this.seats = this.seats.filter((s) => s !== pot);
   }
 
   private requireHolder(seatId: SeatId) {
     const holder = this.seat(seatId);
-    if (!holder.isActive) throw validationError("Quien guarda la vaca debe estar en el viaje");
+    if (!holder.isActive) throw validationError("pot_holder_inactive");
   }
 
   // ---------- trip settings & lifecycle ----------
 
   startSettling(actorId: SeatId) {
     this.requireAdmin(actorId);
-    if (this.props.status !== "active") throw invalidState("El viaje no está activo");
+    if (this.props.status !== "active") throw invalidState("trip_not_active");
     this.props.status = "settling";
   }
 
   close(actorId: SeatId, pending: ClosePreconditions) {
     this.requireAdmin(actorId);
-    if (this.props.status !== "settling") throw invalidState("Primero hay que empezar a liquidar");
+    if (this.props.status !== "settling") throw invalidState("trip_settle_first");
     const blocking = Object.entries(pending).filter(([, count]) => count > 0);
     if (blocking.length > 0) {
-      throw invalidState("Aún hay pendientes", Object.fromEntries(blocking));
+      throw invalidState("trip_has_blockers", Object.fromEntries(blocking));
     }
     this.props.status = "closed";
   }
 
   reopen(actorId: SeatId) {
     const actor = this.requireActiveMember(actorId);
-    if (actor.role !== "owner") throw forbidden("Solo el organizador puede reabrir");
-    if (this.props.status !== "closed") throw invalidState("El viaje no está cerrado");
+    if (actor.role !== "owner") throw forbidden("reopen_owner_only");
+    if (this.props.status !== "closed") throw invalidState("trip_not_closed");
     this.props.status = "settling";
   }
 
   rename(actorId: SeatId, name: string) {
     this.requireAdmin(actorId);
     const n = normalizeName(name);
-    if (!n) throw validationError("El viaje necesita un nombre");
+    if (!n) throw validationError("trip_name_required");
     this.props.name = n;
   }
 
   changeBaseCurrency(actorId: SeatId, code: string, hasSettlements: boolean) {
     this.requireAdmin(actorId);
-    if (!isCurrencyCode(code)) throw validationError("Moneda no soportada", { currency: code });
+    if (!isCurrencyCode(code)) throw validationError("currency_unsupported", { currency: code });
     if (hasSettlements) {
-      throw new DomainError("currency_locked", "La moneda se bloquea después del primer pago");
+      throw new DomainError("currency_locked", "currency_locked");
     }
     this.props.baseCurrency = code;
   }
@@ -508,12 +508,12 @@ export class Trip {
   changeSettleMode(actorId: SeatId, mode: SettleMode, hubSeatId: SeatId | null, hasSettlements: boolean) {
     const actor = this.requireAdmin(actorId);
     if (hasSettlements && actor.role !== "owner") {
-      throw forbidden("Después del primer pago solo el organizador cambia el modo");
+      throw forbidden("settle_mode_owner_only");
     }
     if (mode === "hub") {
-      if (!hubSeatId) throw validationError("Elige quién recibe los pagos");
+      if (!hubSeatId) throw validationError("hub_required");
       const hub = this.seat(hubSeatId);
-      if (!hub.isActive) throw validationError("Quien recibe los pagos debe estar activo");
+      if (!hub.isActive) throw validationError("hub_inactive");
     }
     this.props.settleMode = mode;
     this.props.hubSeatId = mode === "hub" ? hubSeatId : null;
@@ -523,13 +523,13 @@ export class Trip {
 
   private requireActiveMember(seatId: SeatId): Seat {
     const seat = this.seat(seatId);
-    if (!seat.isLinked) throw forbidden("Esta persona aún no ha entrado al viaje");
+    if (!seat.isLinked) throw forbidden("seat_not_linked");
     return seat;
   }
 
   private requireAdmin(seatId: SeatId): Seat {
     const seat = this.requireActiveMember(seatId);
-    if (!seat.isAdmin) throw forbidden("Solo el organizador o un admin puede hacer esto");
+    if (!seat.isAdmin) throw forbidden("admin_only");
     return seat;
   }
 
@@ -539,7 +539,7 @@ export class Trip {
         s.id !== exceptSeat &&
         (s.principalId === principalId || s.pendingClaim?.principalId === principalId),
     );
-    if (other) throw conflict("Ya tienes un lugar en este viaje", { seatId: other.id });
+    if (other) throw conflict("already_in_trip", { seatId: other.id });
   }
 
   toPrimitives(): TripProps {

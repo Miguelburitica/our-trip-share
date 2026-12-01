@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   },
   // The daily summary image reads its fonts and logo from disk at runtime.
   outputFileTracingIncludes: {
-    "/t/[tripId]/resumen-del-dia": ["./assets/fonts/*.woff", "./src/app/icon.svg"],
+    "/[lang]/t/[tripId]/resumen-del-dia": ["./assets/fonts/*.woff", "./src/app/icon.svg"],
   },
   async headers() {
     return [

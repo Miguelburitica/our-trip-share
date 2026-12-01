@@ -30,22 +30,29 @@ export interface ReceiptPrefill {
   currency: CurrencyCode | null;
   title: string | null;
   category: Category | null;
-  /** Set when something was read but can't be used as is. */
-  note: string | null;
+  /** Set when something was read but can't be used as is; the screen words it. */
+  note: ReceiptNote | null;
 }
 
+/** Why the prefill is incomplete: unreadable photo, not a receipt, a currency we don't handle, no total. */
+export type ReceiptNote =
+  | { code: "unreadable" }
+  | { code: "not_receipt" }
+  | { code: "unsupported_currency"; currency: string; baseCurrency: string }
+  | { code: "no_total" };
+
 export function assertReceiptImage(image: ReceiptImage): void {
-  if (!(RECEIPT_MEDIA_TYPES as readonly string[]).includes(image.mediaType)) throw validationError("Sube una foto (JPG, PNG o WebP)");
-  if (image.bytes.byteLength === 0 || image.bytes.byteLength > MAX_RECEIPT_BYTES) throw validationError("La foto pesa demasiado");
+  if (!(RECEIPT_MEDIA_TYPES as readonly string[]).includes(image.mediaType)) throw validationError("receipt_bad_type");
+  if (image.bytes.byteLength === 0 || image.bytes.byteLength > MAX_RECEIPT_BYTES) throw validationError("receipt_too_big");
 }
 
 /** Receipts are stored under their trip, so a path is only ever attached to that trip's expenses. */
 export const receiptPrefix = (tripId: TripId) => `${tripId}/`;
 
 export function assertReceiptPaths(paths: readonly string[], tripId: TripId): void {
-  if (paths.length > 5) throw validationError("Máximo 5 fotos por gasto");
+  if (paths.length > 5) throw validationError("receipts_too_many");
   const prefix = receiptPrefix(tripId);
-  if (paths.some((p) => !p.startsWith(prefix) || p.includes(".."))) throw validationError("Ese soporte no es de este viaje");
+  if (paths.some((p) => !p.startsWith(prefix) || p.includes(".."))) throw validationError("receipt_wrong_trip");
 }
 
 /** "184000" / "42.50" → stored units for the currency; null if it isn't a clean positive amount. */
@@ -62,15 +69,15 @@ export function decimalToUnits(total: string, code: CurrencyCode): number | null
 /** Turns a reading into quick-add fields for a trip whose expenses are in `baseCurrency`. */
 export function prefillFromReading(reading: ReceiptReading | null, baseCurrency: CurrencyCode): ReceiptPrefill {
   const empty: ReceiptPrefill = { amount: null, currency: null, title: null, category: null, note: null };
-  if (!reading) return { ...empty, note: "No pude leer la factura. Escribe el monto." };
-  if (!reading.isReceipt) return { ...empty, note: "No parece una factura. Escribe el monto." };
+  if (!reading) return { ...empty, note: { code: "unreadable" } };
+  if (!reading.isReceipt) return { ...empty, note: { code: "not_receipt" } };
   const code = reading.currency?.toUpperCase() ?? baseCurrency;
   const currency = isCurrencyCode(code) ? code : null;
   const title = reading.merchant?.trim().slice(0, 80) || null;
   const category = (CATEGORIES as readonly string[]).includes(reading.category ?? "") ? (reading.category as Category) : null;
   if (!currency) {
-    return { ...empty, title, category, note: `La factura está en ${code}, que aún no manejamos. Escribe el monto en ${baseCurrency}.` };
+    return { ...empty, title, category, note: { code: "unsupported_currency", currency: code, baseCurrency } };
   }
   const amount = reading.total ? decimalToUnits(reading.total, currency) : null;
-  return { amount, currency, title, category, note: amount === null ? "No encontré el total. Escríbelo." : null };
+  return { amount, currency, title, category, note: amount === null ? { code: "no_total" } : null };
 }

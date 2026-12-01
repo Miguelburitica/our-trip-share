@@ -29,7 +29,7 @@ export function isCurrencyCode(value: string): value is CurrencyCode {
 }
 
 export function currency(code: string): CurrencyInfo {
-  if (!isCurrencyCode(code)) throw validationError(`Unsupported currency ${code}`, { currency: code });
+  if (!isCurrencyCode(code)) throw validationError("currency_unsupported", { currency: code });
   return CURRENCIES[code];
 }
 

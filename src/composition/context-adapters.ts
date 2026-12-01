@@ -11,7 +11,7 @@ import type { LedgerEntry } from "@/contexts/settlement/domain/ledger-entry";
 import type { DigestSource, NotificationDirectory } from "@/contexts/notifications/application/ports";
 import type { NotificationUseCases } from "@/contexts/notifications/application/use-cases";
 import type { PhotosMembershipReader } from "@/contexts/photos/application/ports";
-import { categoryLabel, type MoneyChange } from "@/contexts/notifications/domain/messages";
+import type { MoneyChange } from "@/contexts/notifications/domain/messages";
 import type { CloseChecks, TripRepository } from "@/contexts/trip-membership/application/ports";
 import type { PrincipalId, SeatId, TripId } from "@/shared-kernel/ids";
 
@@ -141,7 +141,7 @@ function toMoneyChange(e: ExpenseMoneyChanged): MoneyChange | null {
   return {
     by: e.by,
     kind: e.kind,
-    what: e.title ?? categoryLabel(e.category),
+    what: { title: e.title, category: e.category },
     expenseId: e.expenseId,
     seats: seats.map((seatId) => ({
       seatId,

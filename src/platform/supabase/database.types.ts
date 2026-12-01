@@ -441,6 +441,7 @@ export type Database = {
           auth: string
           created_at: string
           endpoint: string
+          locale: string
           p256dh: string
           principal_id: string
         }
@@ -448,6 +449,7 @@ export type Database = {
           auth: string
           created_at?: string
           endpoint: string
+          locale?: string
           p256dh: string
           principal_id: string
         }
@@ -455,6 +457,7 @@ export type Database = {
           auth?: string
           created_at?: string
           endpoint?: string
+          locale?: string
           p256dh?: string
           principal_id?: string
         }

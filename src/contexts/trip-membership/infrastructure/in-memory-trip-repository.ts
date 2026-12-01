@@ -17,7 +17,7 @@ export class InMemoryTripRepository implements TripRepository {
     // Emulates the DB unique index on (trip_id, principal_id) and the claim compare-and-set.
     const principals = next.seats.flatMap((s) => (s.link.kind === "none" ? [] : [s.link.principalId]));
     if (new Set(principals).size !== principals.length) {
-      throw new DomainError("already_claimed", "Este lugar ya fue reclamado");
+      throw new DomainError("already_claimed", "seat_claimed");
     }
     this.rows.set(next.id, structuredClone(next));
   }

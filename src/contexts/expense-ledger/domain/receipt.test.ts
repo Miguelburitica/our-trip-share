@@ -34,11 +34,11 @@ describe("Receipt reading → quick add", () => {
   });
 
   it("explains instead of guessing", () => {
-    expect(prefillFromReading(null, "COP").note).toMatch(/No pude leer/);
-    expect(prefillFromReading(reading({ isReceipt: false }), "COP").note).toMatch(/No parece/);
+    expect(prefillFromReading(null, "COP").note).toEqual({ code: "unreadable" });
+    expect(prefillFromReading(reading({ isReceipt: false }), "COP").note).toEqual({ code: "not_receipt" });
     const chf = prefillFromReading(reading({ total: "42.50", currency: "CHF" }), "COP");
-    expect(chf).toMatchObject({ amount: null, currency: null, title: "La Cevichería", note: expect.stringMatching(/CHF/) });
-    expect(prefillFromReading(reading({ total: null }), "COP")).toMatchObject({ amount: null, note: expect.stringMatching(/total/) });
+    expect(chf).toMatchObject({ amount: null, currency: null, title: "La Cevichería", note: { code: "unsupported_currency", currency: "CHF", baseCurrency: "COP" } });
+    expect(prefillFromReading(reading({ total: null }), "COP")).toMatchObject({ amount: null, note: { code: "no_total" } });
     expect(prefillFromReading(reading({ category: "casino" }), "COP").category).toBeNull();
   });
 

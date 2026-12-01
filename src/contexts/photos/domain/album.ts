@@ -1,3 +1,4 @@
+import type { Locale } from "@/shared-kernel/locale";
 import { forbidden, validationError } from "@/shared-kernel/errors";
 import type { SeatId, TripId } from "@/shared-kernel/ids";
 
@@ -18,7 +19,7 @@ const PROVIDERS: Array<{ id: AlbumProvider; hosts: RegExp }> = [
   { id: "lightroom", hosts: /(^|\.)lightroom\.adobe\.com$|(^|\.)adobe\.ly$/ },
 ];
 
-export const PROVIDER_NAMES: Record<AlbumProvider, string> = {
+const SERVICE_NAMES: Record<AlbumProvider, string> = {
   google: "Google Fotos",
   icloud: "iCloud",
   amazon: "Amazon Photos",
@@ -28,6 +29,16 @@ export const PROVIDER_NAMES: Record<AlbumProvider, string> = {
   lightroom: "Lightroom",
   other: "Álbum",
 };
+
+/** Each service as people know it, in Spanish and English (only Google's and the generic differ). */
+export const PROVIDER_NAMES: Record<Locale, Record<AlbumProvider, string>> = {
+  es: SERVICE_NAMES,
+  en: { ...SERVICE_NAMES, google: "Google Photos", other: "Album" },
+};
+
+/** What an album is called: its label, else its service's name. */
+export const albumName = (album: { label: string | null; provider: AlbumProvider }, locale: Locale = "es") =>
+  album.label ?? PROVIDER_NAMES[locale][album.provider];
 
 export const MAX_ALBUMS = 10;
 const MAX_LABEL = 40;
@@ -39,9 +50,9 @@ export function parseAlbumUrl(raw: string): { url: string; provider: AlbumProvid
   try {
     url = new URL(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);
   } catch {
-    throw validationError("Pega el enlace del álbum");
+    throw validationError("album_url_required");
   }
-  if (url.protocol !== "https:" || !url.hostname.includes(".")) throw validationError("El enlace debe empezar por https://");
+  if (url.protocol !== "https:" || !url.hostname.includes(".")) throw validationError("album_url_https");
   const host = url.hostname.toLowerCase();
   const provider = PROVIDERS.find((p) => p.hosts.test(host))?.id ?? "other";
   return { url: url.toString(), provider };
@@ -63,8 +74,8 @@ export class Album {
 
   static add(input: { id: string; tripId: TripId; url: string; label?: string | null; addedBy: SeatId; now: Date; existing: readonly Album[] }): Album {
     const { url, provider } = parseAlbumUrl(input.url);
-    if (input.existing.length >= MAX_ALBUMS) throw validationError(`Un viaje tiene hasta ${MAX_ALBUMS} álbumes`);
-    if (input.existing.some((a) => a.url === url)) throw validationError("Ese álbum ya está en el viaje");
+    if (input.existing.length >= MAX_ALBUMS) throw validationError("albums_too_many", { max: MAX_ALBUMS });
+    if (input.existing.some((a) => a.url === url)) throw validationError("album_exists");
     const label = input.label?.trim().slice(0, MAX_LABEL) || null;
     return new Album({ id: input.id, tripId: input.tripId, url, provider, label, addedBy: input.addedBy, createdAt: input.now });
   }
@@ -75,7 +86,7 @@ export class Album {
 
   /** Whoever added it, or an organizer. */
   assertRemovableBy(actor: { seatId: SeatId; isAdmin: boolean }): void {
-    if (!actor.isAdmin && actor.seatId !== this.props.addedBy) throw forbidden("Solo quien lo agregó o quien organiza puede quitarlo");
+    if (!actor.isAdmin && actor.seatId !== this.props.addedBy) throw forbidden("album_remove_forbidden");
   }
 
   get id() {
@@ -85,7 +96,7 @@ export class Album {
     return this.props.url;
   }
   get name() {
-    return this.props.label ?? PROVIDER_NAMES[this.props.provider];
+    return albumName(this.props);
   }
 
   toPrimitives(): AlbumProps {

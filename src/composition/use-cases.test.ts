@@ -406,7 +406,7 @@ describe("Rates typed by hand", () => {
     expect(fixed.ok && fixed.value).toMatchObject({ baseAmount: 121_000, fxRate: "60.5", fxSource: "manual" });
 
     const bad = await c.ledger.setExpenseRate(DEMO_PRINCIPAL, tripId, r.value.expense.id, 3, { rate: "abc" });
-    expect(!bad.ok && bad.error.message).toBe("Escribe la tasa como un número, por ejemplo 3.900");
+    expect(!bad.ok && bad.error.key).toBe("rate_invalid");
   });
 });
 
@@ -470,7 +470,7 @@ describe("La vaca", () => {
       amount: 10_000,
       split: { method: "equal", participants: [vaca, seat("Leo")] },
     });
-    expect(!owes.ok && owes.error.message).toMatch(/vaca/);
+    expect(!owes.ok && owes.error.key).toBe("pot_cannot_owe");
     const paid = await c.ledger.recordExpense(DEMO_PRINCIPAL, tripId, {
       currency: "COP",
       amount: 240_000,
@@ -691,7 +691,7 @@ describe("Concurrent trip writes", () => {
   class RacyTrips extends InMemoryTripRepository {
     failures = 0;
     override async save(trip: Trip) {
-      if (this.failures-- > 0) throw conflict("lost the race");
+      if (this.failures-- > 0) throw conflict("changed_meanwhile");
       return super.save(trip);
     }
   }
@@ -841,6 +841,22 @@ describe("Push notifications", () => {
     expect(sent[0].body).toMatch(/^\d+ gastos · (debes|te deben) \$/);
   });
 
+  it("writes each phone's notices in the language it was set to", async () => {
+    const { c, tripId, seat, leo, sent } = await withPush();
+    await c.notifications.subscribe(leo, sub("leo-phone"), "en");
+    await c.ledger.recordExpense(DEMO_PRINCIPAL, tripId, {
+      currency: "COP",
+      amount: 18_000,
+      title: "Peaje",
+      payers: [{ seatId: seat("Leo") }],
+      split: { method: "equal", participants: [seat("Mateo"), seat("Leo")] },
+    });
+    await c.notifications.setLocale(leo, "es");
+    await c.notifications.joinRequested(tripId, "Nadie");
+    await c.notifications.settlingStarted(tripId, DEMO_PRINCIPAL);
+    expect(sent.map((s) => s.body)).toEqual(["Mateo noted that you paid $18,000 · Peaje", "Mateo empezó a liquidar. Revisa tu parte y mira a quién pagarle."]);
+  });
+
   it("sends nothing when push isn't configured", async () => {
     const c = createMemoryContainer({ ids: sequentialIds("id") });
     expect(c.notifications.enabled).toBe(false);
@@ -902,7 +918,7 @@ describe("Shared photo albums", () => {
     await c.notifications.subscribe(juli, { endpoint: "https://push.example/juli", p256dh: "k", auth: "a" });
 
     const added = await c.photos.addAlbum(leo, tripId, { url: "photos.app.goo.gl/AbC123" });
-    expect(added.ok && added.value).toMatchObject({ provider: "google", name: "Google Fotos", canRemove: true });
+    expect(added.ok && added.value).toMatchObject({ provider: "google", label: null, canRemove: true });
     expect(sent).toEqual(["https://push.example/juli Leo agregó un álbum (Google Fotos). Sube ahí tus fotos del viaje."]);
 
     const seen = await c.photos.listAlbums(juli, tripId);

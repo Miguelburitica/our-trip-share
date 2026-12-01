@@ -34,10 +34,13 @@ src/contexts/<context>/
                    domain objects and repositories. Returns Result<T, DomainError>.
   infrastructure/  adapters: in-memory repositories (tests, local dev) and Supabase
                    repositories (production).
-src/shared-kernel/ Money, Currency table, FxRate, allocation, ids, Result, errors.
+src/shared-kernel/ Money, Currency table, FxRate, allocation, ids, Result, errors (stable keys), locale.
 src/composition/   composition root: builds use cases with the adapters chosen by env, plus auth (session → principal).
 src/platform/      shared infrastructure plumbing (Supabase clients, generated DB types, error mapping).
 src/app/           Next.js presentation (server components + server actions). Calls use cases only.
+  [lang]/          every route, under the language root segment (es | en). The proxy rewrites
+                   requests there from the `locale` cookie or Accept-Language; URLs don't change.
+  i18n/            dictionaries per area (Spanish and English side by side), useI18n / getI18n.
 supabase/          migrations (schema, constraints, RLS) and local config.
 openspec/          specs (source of truth for behavior) and changes (proposals, designs, tasks).
 ```
@@ -57,6 +60,7 @@ openspec/          specs (source of truth for behavior) and changes (proposals, 
 10. **Private by default.** Payment details (`payout_handles`) and "Tu saldo cambió" notices are readable only by their own seat through the API; the app shows someone's payment details only to people who owe them. Receipt photos live in a private bucket behind short-lived signed URLs.
 11. **Abandoned guests are cleaned up.** `cleanup_abandoned_guests()` runs daily (pg_cron) and removes anonymous users older than 7 days that never got a seat, withdrawing their pending requests first. Deleting a user never deletes a seat.
 12. **In-memory adapters are first-class.** Domain and application tests run with no database. Local dev can run without Docker (`DATA_BACKEND=memory`).
+13. **The domain never words things.** Errors carry a stable key (`DomainError.key`, details for numbers); screens translate them. Notifications are the exception that proves it: their domain owns both languages because each phone gets its notice in its own (`push_subscriptions.locale`).
 
 ## Testing
 - **Domain:** Vitest unit tests, fast and exhaustive on money rules.

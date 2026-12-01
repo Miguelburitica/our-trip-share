@@ -1,5 +1,6 @@
 import type { Clock } from "@/shared-kernel/clock";
 import type { PrincipalId, SeatId, TripId } from "@/shared-kernel/ids";
+import { isLocale, type Locale } from "@/shared-kernel/locale";
 import {
   albumAdded,
   changeToApprove,
@@ -10,6 +11,7 @@ import {
   settlingStarted,
   shareQuestion,
   type Delivery,
+  type ExpenseLabel,
   type MoneyChange,
   type TripDirectory,
 } from "../domain/messages";
@@ -35,9 +37,13 @@ export class NotificationUseCases {
     return this.deps.sender !== null;
   }
 
-  async subscribe(principalId: PrincipalId, sub: Omit<PushSubscriptionRecord, "principalId">) {
+  async subscribe(principalId: PrincipalId, sub: Omit<PushSubscriptionRecord, "principalId" | "locale">, locale: Locale = "es") {
     if (!/^https:\/\//.test(sub.endpoint) || !sub.p256dh || !sub.auth) throw new Error("invalid push subscription");
-    await this.deps.subscriptions.save({ ...sub, principalId });
+    await this.deps.subscriptions.save({ endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, principalId, locale: isLocale(locale) ? locale : "es" });
+  }
+
+  async setLocale(principalId: PrincipalId, locale: Locale) {
+    if (isLocale(locale)) await this.deps.subscriptions.setLocale(principalId, locale);
   }
 
   async unsubscribe(endpoint: string) {
@@ -53,7 +59,7 @@ export class NotificationUseCases {
     return this.run(tripId, (dir) => settlementToConfirm(dir, s.from, s.to, s.amount, s.potHolder));
   }
 
-  joinRequested(tripId: TripId, name: string) {
+  joinRequested(tripId: TripId, name: string | null) {
     return this.run(tripId, (dir) => joinRequested(dir, name));
   }
 
@@ -71,14 +77,14 @@ export class NotificationUseCases {
     });
   }
 
-  albumAdded(tripId: TripId, by: PrincipalId, albumName: string) {
+  albumAdded(tripId: TripId, by: PrincipalId, albumName: (locale: Locale) => string) {
     return this.run(tripId, (dir) => {
       const seat = seatOf(dir, by);
       return seat ? albumAdded(dir, seat, albumName) : [];
     });
   }
 
-  changeHeld(tripId: TripId, by: PrincipalId, what: string) {
+  changeHeld(tripId: TripId, by: PrincipalId, what: ExpenseLabel) {
     return this.run(tripId, (dir) => {
       const seat = seatOf(dir, by);
       return seat ? changeToApprove(dir, seat, what) : [];
@@ -98,7 +104,9 @@ export class NotificationUseCases {
       if (!dir) continue;
       const balances = await this.deps.digest.balances(tripId);
       const deliveries: Delivery[] = dir.seats.flatMap((seat) =>
-        seat.principalId ? [{ to: seat.principalId, message: digestMessage(dir, expenses, balances.get(seat.seatId) ?? 0) }] : [],
+        seat.principalId
+          ? [{ to: seat.principalId, message: (l: Locale) => digestMessage(dir, expenses, balances.get(seat.seatId) ?? 0, l) }]
+          : [],
       );
       sent += await this.deliver(deliveries);
     }
@@ -124,7 +132,7 @@ export class NotificationUseCases {
     for (const d of deliveries) {
       for (const sub of subs.filter((s) => s.principalId === d.to)) {
         try {
-          if ((await sender.send(sub, d.message)) === "gone") await this.deps.subscriptions.remove(sub.endpoint);
+          if ((await sender.send(sub, d.message(sub.locale))) === "gone") await this.deps.subscriptions.remove(sub.endpoint);
           else sent++;
         } catch (error) {
           console.error("push failed", error);

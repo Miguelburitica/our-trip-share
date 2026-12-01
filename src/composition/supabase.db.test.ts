@@ -199,13 +199,25 @@ describe.skipIf(!url || !secret)("Supabase repositories (local stack)", () => {
     expect(count).toBe(0);
   });
 
+  it("keeps each device's notification language and follows the selector", async () => {
+    const endpoint = `https://push.example/${crypto.randomUUID()}`;
+    await c.notifications.subscribe(mateo.id, { endpoint, p256dh: "key", auth: "secret" }, "en");
+    const read = async () => (await db.from("push_subscriptions").select("locale").eq("endpoint", endpoint)).data;
+    expect(await read()).toEqual([{ locale: "en" }]);
+    await c.notifications.setLocale(mateo.id, "es");
+    expect(await read()).toEqual([{ locale: "es" }]);
+    const bad = await db.from("push_subscriptions").update({ locale: "fr" }).eq("endpoint", endpoint);
+    expect(bad.error?.code).toBe("23514");
+    await c.notifications.unsubscribe(endpoint);
+  });
+
   it("stores shared album links per trip", async () => {
     const added = await c.photos.addAlbum(mateo.id, tripId, { url: "https://photos.app.goo.gl/DbTest1", label: "Barco" });
     if (!added.ok) throw added.error;
     const listed = await c.photos.listAlbums(mateo.id, tripId);
-    expect(listed.ok && listed.value).toMatchObject([{ url: "https://photos.app.goo.gl/DbTest1", provider: "google", name: "Barco", canRemove: true }]);
+    expect(listed.ok && listed.value).toMatchObject([{ url: "https://photos.app.goo.gl/DbTest1", provider: "google", label: "Barco", canRemove: true }]);
     const twice = await c.photos.addAlbum(mateo.id, tripId, { url: "photos.app.goo.gl/DbTest1" });
-    expect(!twice.ok && twice.error.message).toBe("Ese álbum ya está en el viaje");
+    expect(!twice.ok && twice.error.key).toBe("album_exists");
     expect((await c.photos.removeAlbum(mateo.id, tripId, added.value.id)).ok).toBe(true);
   });
 

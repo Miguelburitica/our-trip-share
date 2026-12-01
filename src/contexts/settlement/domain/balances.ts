@@ -42,7 +42,7 @@ export function computeBalances(
 export function assertZeroSum(balances: Balances) {
   let total = 0;
   for (const v of balances.values()) total += v;
-  if (total !== 0) throw invalidState("Balances do not sum to zero", { total });
+  if (total !== 0) throw invalidState("internal", { reason: "Balances do not sum to zero", total });
 }
 
 /** Positive when the settlement leaves the sender with a credit. */

@@ -29,9 +29,9 @@ describe("Shared album links", () => {
     const a = Album.add({ ...base, id: "a1", url: "https://photos.app.goo.gl/AbC123" });
     expect(a.name).toBe("Google Fotos");
     expect(Album.add({ ...base, id: "a2", url: "https://www.dropbox.com/x", label: "  Fotos del barco " }).name).toBe("Fotos del barco");
-    expect(() => Album.add({ ...base, id: "a3", url: "photos.app.goo.gl/AbC123", existing: [a] })).toThrow("Ese álbum ya está en el viaje");
+    expect(() => Album.add({ ...base, id: "a3", url: "photos.app.goo.gl/AbC123", existing: [a] })).toThrow("album_exists");
     const ten = Array.from({ length: 10 }, (_, i) => Album.add({ ...base, id: `x${i}`, url: `https://x.com/${i}` }));
-    expect(() => Album.add({ ...base, id: "a4", url: "https://y.com", existing: ten })).toThrow("hasta 10");
+    expect(() => Album.add({ ...base, id: "a4", url: "https://y.com", existing: ten })).toThrow("albums_too_many");
   });
 
   it("can be removed by whoever added it or an organizer", () => {

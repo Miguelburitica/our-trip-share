@@ -100,9 +100,9 @@ export class SettlementUseCases {
 
   private async context(principalId: PrincipalId, tripId: TripId) {
     const trip = await this.deps.membership.getTripView(tripId);
-    if (!trip) throw notFound("No encontramos ese viaje");
+    if (!trip) throw notFound("trip_not_found");
     const seatId = await this.deps.membership.seatOf(tripId, principalId);
-    if (!seatId) throw forbidden("No eres parte de este viaje");
+    if (!seatId) throw forbidden("not_a_member");
     const isAdmin = trip.seats.some((s) => s.id === seatId && s.isAdmin);
     const holderOf = trip.pot && trip.pot.holderSeatId === seatId ? trip.pot.seatId : null;
     return { trip, actor: { seatId, isAdmin, holderOf } };
@@ -178,8 +178,8 @@ export class SettlementUseCases {
   freezePlan(principalId: PrincipalId, tripId: TripId): Promise<Result<void>> {
     return attempt(async () => {
       const { trip, actor } = await this.context(principalId, tripId);
-      if (!actor.isAdmin) throw forbidden("Solo el organizador o un admin puede empezar a liquidar");
-      if (trip.status === "active") throw invalidState("El viaje aún no está liquidando");
+      if (!actor.isAdmin) throw forbidden("admin_only_start_settling");
+      if (trip.status === "active") throw invalidState("trip_not_settling");
       await this.compute(tripId, trip);
     });
   }
@@ -196,7 +196,7 @@ export class SettlementUseCases {
   createSummaryLink(principalId: PrincipalId, tripId: TripId): Promise<Result<string>> {
     return attempt(async () => {
       const { actor } = await this.context(principalId, tripId);
-      if (!actor.isAdmin) throw forbidden("Solo el organizador o un admin puede crear el resumen");
+      if (!actor.isAdmin) throw forbidden("admin_only_summary_create");
       const token = randomToken();
       await this.deps.links.set(tripId, token);
       return token;
@@ -206,7 +206,7 @@ export class SettlementUseCases {
   revokeSummaryLink(principalId: PrincipalId, tripId: TripId): Promise<Result<void>> {
     return attempt(async () => {
       const { actor } = await this.context(principalId, tripId);
-      if (!actor.isAdmin) throw forbidden("Solo el organizador o un admin puede desactivar el resumen");
+      if (!actor.isAdmin) throw forbidden("admin_only_summary_revoke");
       await this.deps.links.set(tripId, null);
     });
   }
@@ -216,7 +216,7 @@ export class SettlementUseCases {
     return attempt(async () => {
       const tripId = typeof token === "string" && token.length >= 24 ? await this.deps.links.tripOf(token) : null;
       const trip = tripId ? await this.deps.membership.getTripView(tripId) : null;
-      if (!tripId || !trip) throw notFound("Este resumen ya no está disponible");
+      if (!tripId || !trip) throw notFound("summary_unavailable");
       const { balances, transfers, potInfo } = await this.compute(tripId, trip);
       const entries = await this.deps.ledger.entries(tripId);
       const paid = new Map<SeatId, number>();
@@ -257,7 +257,7 @@ export class SettlementUseCases {
   ): Promise<Result<ShareReviewDTO>> {
     return attempt(async () => {
       const { trip, actor } = await this.context(principalId, tripId);
-      if (trip.status !== "settling") throw invalidState("Solo se revisa la parte mientras el viaje está liquidando");
+      if (trip.status !== "settling") throw invalidState("review_only_while_settling");
       const review = reviewShare({ tripId, seatId: actor.seatId, ...input }, this.deps.clock.now());
       await this.deps.reviews.set(review);
       return { seatId: review.seatId, status: review.status, note: review.note, at: review.updatedAt.toISOString() };
@@ -295,7 +295,7 @@ export class SettlementUseCases {
   seatBalances(tripId: TripId): Promise<Result<Map<SeatId, number>>> {
     return attempt(async () => {
       const trip = await this.deps.membership.getTripView(tripId);
-      if (!trip) throw notFound("No encontramos ese viaje");
+      if (!trip) throw notFound("trip_not_found");
       return (await this.compute(tripId, trip)).balances;
     });
   }
@@ -370,7 +370,7 @@ export class SettlementUseCases {
   ): Promise<Result<{ id: SettlementId; status: SettlementStatus; overpaymentCredit: number }>> {
     return attempt(async () => {
       const { trip, actor } = await this.context(principalId, tripId);
-      if (trip.status === "closed") throw invalidState("El viaje está cerrado");
+      if (trip.status === "closed") throw invalidState("trip_closed");
       const currency = input.currency ?? trip.baseCurrency;
       const baseAmount = input.baseAmount ?? input.amount;
       const entries = await this.deps.ledger.entries(tripId);
@@ -407,7 +407,7 @@ export class SettlementUseCases {
     return attempt(async () => {
       const { actor } = await this.context(principalId, tripId);
       const settlement = await this.deps.settlements.get(id);
-      if (!settlement || settlement.toPrimitives().tripId !== tripId) throw notFound("No encontramos ese pago");
+      if (!settlement || settlement.toPrimitives().tripId !== tripId) throw notFound("settlement_not_found");
       apply(settlement, actor, this.deps.clock.now());
       await this.deps.settlements.save(settlement);
     });
@@ -451,7 +451,7 @@ export class SettlementUseCases {
     return attempt(async () => {
       const { actor } = await this.context(principalId, tripId);
       const notice = await this.deps.notices.get(id);
-      if (!notice || notice.tripId !== tripId) throw notFound("No encontramos ese aviso");
+      if (!notice || notice.tripId !== tripId) throw notFound("notice_not_found");
       notice.dismiss(actor.seatId, this.deps.clock.now());
       await this.deps.notices.save(notice);
     });

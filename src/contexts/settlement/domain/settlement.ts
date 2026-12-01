@@ -59,16 +59,16 @@ export class Settlement {
     actor: Actor,
     now: Date,
   ): Settlement {
-    if (input.from === input.to) throw validationError("No puedes pagarte a ti mismo");
+    if (input.from === input.to) throw validationError("settlement_self");
     const involved = actsAs(actor, input.from) || actsAs(actor, input.to);
-    if (!involved && !actor.isAdmin) throw forbidden("Solo puedes registrar pagos que hiciste o recibiste");
-    if (!isCurrencyCode(input.currency)) throw validationError("Moneda no soportada");
-    if (!(SETTLEMENT_METHODS as readonly string[]).includes(input.method)) throw validationError("Método desconocido");
+    if (!involved && !actor.isAdmin) throw forbidden("settlement_not_involved");
+    if (!isCurrencyCode(input.currency)) throw validationError("currency_unsupported");
+    if (!(SETTLEMENT_METHODS as readonly string[]).includes(input.method)) throw validationError("settlement_unknown_method");
     const amount = assertUnits(input.amount);
     const baseAmount = assertUnits(input.baseAmount, "baseAmount");
-    if (amount <= 0 || baseAmount <= 0) throw validationError("El pago debe ser mayor que cero");
+    if (amount <= 0 || baseAmount <= 0) throw validationError("settlement_amount_positive");
     const note = input.note?.trim() || null;
-    if (input.method === "offset" && !note) throw validationError("Explica la compensación en una nota");
+    if (input.method === "offset" && !note) throw validationError("settlement_offset_note");
 
     const receiverRecorded = actsAs(actor, input.to);
     return new Settlement({
@@ -94,21 +94,21 @@ export class Settlement {
   }
 
   confirm(actor: Actor, now: Date) {
-    if (!actsAs(actor, this.props.to)) throw forbidden("Solo quien recibe confirma el pago");
-    if (this.props.status !== "pending") throw invalidState("Este pago no está pendiente");
+    if (!actsAs(actor, this.props.to)) throw forbidden("settlement_confirm_receiver_only");
+    if (this.props.status !== "pending") throw invalidState("settlement_not_pending");
     this.resolve("confirmed", actor.seatId, now);
   }
 
   /** "No me llegó". */
   dispute(actor: Actor, now: Date) {
-    if (!actsAs(actor, this.props.to)) throw forbidden("Solo quien recibe puede decir que no le llegó");
-    if (this.props.status !== "pending") throw invalidState("Este pago no está pendiente");
+    if (!actsAs(actor, this.props.to)) throw forbidden("settlement_dispute_receiver_only");
+    if (this.props.status !== "pending") throw invalidState("settlement_not_pending");
     this.resolve("disputed", actor.seatId, now);
   }
 
   resend(actor: Actor, now: Date) {
-    if (!actsAs(actor, this.props.from)) throw forbidden("Solo quien pagó puede reenviar");
-    if (this.props.status !== "disputed") throw invalidState("Este pago no está en disputa");
+    if (!actsAs(actor, this.props.from)) throw forbidden("settlement_resend_payer_only");
+    if (this.props.status !== "disputed") throw invalidState("settlement_not_disputed");
     this.props.status = "pending";
     this.props.recordedAt = now;
     this.props.resolvedAt = null;
@@ -125,8 +125,8 @@ export class Settlement {
 
   /** Corrections never edit a confirmed payment: an admin reverses it. */
   reverse(actor: Actor, now: Date) {
-    if (!actor.isAdmin) throw forbidden("Solo el organizador o un admin puede revertir un pago");
-    if (this.props.status !== "confirmed") throw invalidState("Solo se revierten pagos confirmados");
+    if (!actor.isAdmin) throw forbidden("settlement_reverse_admin_only");
+    if (this.props.status !== "confirmed") throw invalidState("settlement_reverse_confirmed_only");
     this.resolve("reversed", actor.seatId, now);
   }
 

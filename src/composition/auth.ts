@@ -61,7 +61,9 @@ export async function startFreshGuest(): Promise<Principal> {
   return { id: PrincipalId(data.user.id), kind: "guest" };
 }
 
-export type AuthResult = { ok: true; done?: boolean } | { ok: false; message: string };
+/** Failures are codes; the screen words them in the reader's language. */
+export type AuthError = "email_invalid" | "email_exists" | "rate_limited" | "send_failed" | "code_invalid";
+export type AuthResult = { ok: true; done?: boolean } | { ok: false; error: AuthError };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -70,7 +72,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * A guest keeps their principal: the email is attached to it instead of creating a new user.
  */
 export async function sendEmailCode(email: string): Promise<AuthResult> {
-  if (!EMAIL.test(email)) return { ok: false, message: "Revisa el correo" };
+  if (!EMAIL.test(email)) return { ok: false, error: "email_invalid" };
   const principal = await currentPrincipal();
   const supabase = await authClient();
   if (principal?.kind === "guest") {
@@ -94,9 +96,9 @@ async function upgradeGuest(principalId: Principal["id"]) {
 }
 
 function authError(error: { code?: string; status?: number }): AuthResult {
-  if (error.code === "email_exists") return { ok: false, message: "Ese correo ya tiene cuenta. Entra con él desde otro dispositivo." };
-  if (error.status === 429) return { ok: false, message: "Espera un momento antes de pedir otro código" };
-  return { ok: false, message: "No pudimos enviar el código" };
+  if (error.code === "email_exists") return { ok: false, error: "email_exists" };
+  if (error.status === 429) return { ok: false, error: "rate_limited" };
+  return { ok: false, error: "send_failed" };
 }
 
 /** Step 2: check the code. For a guest this turns their seats into account seats. */
@@ -109,7 +111,7 @@ export async function verifyEmailCode(email: string, code: string): Promise<Auth
     token: code.replace(/\D/g, ""),
     type: guest ? "email_change" : "email",
   });
-  if (error) return { ok: false, message: "Ese código no sirve. Revisa o pide otro." };
+  if (error) return { ok: false, error: "code_invalid" };
   if (guest) await upgradeGuest(guest.id);
   return { ok: true };
 }

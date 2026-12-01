@@ -1,54 +1,74 @@
 import { CURRENCIES, isCurrencyCode } from "@/shared-kernel/money/currency";
 import { formatMoney } from "@/shared-kernel/money/money";
+import { DEFAULT_LOCALE, intlLocale, type Locale } from "@/shared-kernel/locale";
 
-/** "$184.000" for COP; falls back to plain numbers for unknown codes. */
-export function fmt(units: number, currency: string): string {
-  return isCurrencyCode(currency) ? formatMoney(units, currency) : String(units);
+/**
+ * Money and number helpers for screens. Every one takes the reader's locale: Spanish reads and
+ * types numbers the Colombian way ("$184.000", "3.900", "59,5"), English the US way ("$184,000",
+ * "3,900", "59.5"). Screens use them through `useI18n()` / `getI18n()`, which bind the locale.
+ */
+
+/** "$184.000" for COP in Spanish, "$184,000" in English; plain numbers for unknown codes. */
+export function fmt(units: number, currency: string, locale: Locale = DEFAULT_LOCALE): string {
+  return isCurrencyCode(currency) ? formatMoney(units, currency, intlLocale(locale)) : String(units);
 }
 
 const exponentOf = (currency: string) => (isCurrencyCode(currency) ? CURRENCIES[currency].exponent : 0);
 
-/** What a person typed in an amount field → stored units, or null. "30.000" in COP is 30000. */
-export function parseAmount(text: string, currency: string): number | null {
+/**
+ * What a person typed in an amount field → stored units, or null. Currencies without cents keep
+ * only the digits ("30.000" or "30,000" COP is 30000). With cents, Spanish takes either mark as the
+ * decimal ("12,5"); English groups with commas ("1,250.50") and still reads "12,50" as cents.
+ */
+export function parseAmount(text: string, currency: string, locale: Locale = DEFAULT_LOCALE): number | null {
   const exp = exponentOf(currency);
   if (exp === 0) {
     const digits = text.replace(/\D/g, "");
     return digits ? Number(digits) : null;
   }
-  const m = /^(\d*)(?:[.,](\d*))?$/.exec(text.replace(/\s/g, ""));
+  let t = text.replace(/\s/g, "");
+  if (locale === "en") {
+    if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) t = t.replace(/,/g, "");
+    else if (/^\d*,\d{1,2}$/.test(t)) t = t.replace(",", ".");
+  }
+  const m = /^(\d*)(?:[.,](\d*))?$/.exec(t);
   if (!m || (!m[1] && !m[2])) return null;
   return Number(m[1] || "0") * 10 ** exp + Number((m[2] ?? "").padEnd(exp, "0").slice(0, exp) || "0");
 }
 
 /**
- * A rate as typed in Colombia ("1 USD = 3.900" or "1 DOP = 59,5"): dots group thousands, the comma
- * is the decimal mark. Returns a plain decimal string ("3900", "59.5") or null.
+ * A typed rate ("1 USD = …") → a plain decimal string ("3900", "59.5"), or null.
+ * Spanish (Colombia): dots group thousands, the comma is the decimal mark ("3.900", "59,5").
+ * English: commas group thousands, the dot is the decimal mark ("3,900", "59.5").
  */
-export function parseRate(text: string): string | null {
+export function parseRate(text: string, locale: Locale = DEFAULT_LOCALE): string | null {
   const t = text.replace(/\s/g, "");
-  if (!/^\d{1,3}(\.\d{3})*(,\d+)?$|^\d+(,\d+)?$/.test(t)) return null;
-  const [whole, fraction = ""] = t.replace(/\./g, "").split(",");
+  const [group, decimal] = locale === "en" ? [",", "."] : [".", ","];
+  const g = `\\${group}`;
+  const d = `\\${decimal}`;
+  if (!new RegExp(`^\\d{1,3}(${g}\\d{3})*(${d}\\d+)?$|^\\d+(${d}\\d+)?$`).test(t)) return null;
+  const [whole, fraction = ""] = t.split(group).join("").split(decimal);
   const trimmed = fraction.replace(/0+$/, "");
   if (trimmed.length > 8 || /^0+$/.test(whole + trimmed)) return null;
   return trimmed ? `${Number(whole)}.${trimmed}` : String(Number(whole));
 }
 
-/** "3900" → "3.900", "59.5" → "59,5" (how the person would type it back). */
-export function rateInput(rate: string): string {
+/** "3900" → "3.900" / "3,900"; "59.5" → "59,5" / "59.5" (how the person would type it back). */
+export function rateInput(rate: string, locale: Locale = DEFAULT_LOCALE): string {
   const [whole, fraction] = rate.split(".");
-  return Number(whole).toLocaleString("es-CO") + (fraction ? `,${fraction}` : "");
+  return Number(whole).toLocaleString(intlLocale(locale)) + (fraction ? `${locale === "en" ? "." : ","}${fraction}` : "");
 }
 
-/** A rate to read, not to type: "59,05" (or "0,0167" below 1). */
-export function rateShort(rate: string): string {
+/** A rate to read, not to type: "59,05" / "59.05" (or "0,0167" below 1). */
+export function rateShort(rate: string, locale: Locale = DEFAULT_LOCALE): string {
   const n = Number(rate);
-  return new Intl.NumberFormat("es-CO", { maximumFractionDigits: n < 1 ? 4 : 2 }).format(n);
+  return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: n < 1 ? 4 : 2 }).format(n);
 }
 
-/** Units → what goes in an amount field ("30.000" in COP, "12.50" in USD). */
-export function amountInput(units: number, currency: string): string {
+/** Units → what goes in an amount field ("30.000" / "30,000" in COP, "12.50" in USD). */
+export function amountInput(units: number, currency: string, locale: Locale = DEFAULT_LOCALE): string {
   const exp = exponentOf(currency);
-  if (exp === 0) return units.toLocaleString("es-CO");
+  if (exp === 0) return units.toLocaleString(intlLocale(locale));
   return (units / 10 ** exp).toFixed(exp);
 }
 
@@ -58,29 +78,17 @@ export function plainAmount(units: number, currency: string): string {
   return exp === 0 ? String(units) : (units / 10 ** exp).toFixed(exp);
 }
 
-const dayFormat = new Intl.DateTimeFormat("es-CO", { weekday: "long", day: "numeric", timeZone: "America/Bogota" });
+const dayFormats = {
+  es: new Intl.DateTimeFormat("es-CO", { weekday: "long", day: "numeric", timeZone: "America/Bogota" }),
+  en: new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/Bogota" }),
+};
 
-export function dayLabel(iso: string): string {
-  const s = dayFormat.format(new Date(iso));
+/** "Lunes 30" / "Monday, Nov 30" (trip days are Bogotá days). */
+export function dayLabel(iso: string, locale: Locale = DEFAULT_LOCALE): string {
+  const s = dayFormats[locale].format(new Date(iso));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function dayKey(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(iso));
-}
-
-const CATEGORY_LABEL: Record<string, string> = {
-  comida: "Comida",
-  transporte: "Transporte",
-  super: "Súper",
-  tragos: "Tragos",
-  alojamiento: "Alojamiento",
-  planes: "Planes",
-  otro: "Otro",
-};
-
-/** Untitled expenses fall back to their category name (PRODUCT_SPEC §3.4). */
-export function expenseTitle(e: { title: string | null; category: string; status: string }): string {
-  if (e.title) return e.title;
-  return e.status === "draft" ? "Recibo" : (CATEGORY_LABEL[e.category] ?? "Gasto");
 }

@@ -18,7 +18,7 @@ export class InMemorySplitGroupRepository implements SplitGroupRepository {
     const taken = [...this.rows.values()].some(
       (r) => r.tripId === g.tripId && r.name.toLocaleLowerCase("es") === g.name.toLocaleLowerCase("es"),
     );
-    if (taken || this.rows.has(g.id)) throw validationError("Ya hay un grupo con ese nombre");
+    if (taken || this.rows.has(g.id)) throw validationError("group_name_taken");
     this.rows.set(g.id, structuredClone(g));
   }
 

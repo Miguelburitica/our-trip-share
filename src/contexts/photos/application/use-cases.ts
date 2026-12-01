@@ -9,7 +9,8 @@ export interface AlbumDTO {
   id: string;
   url: string;
   provider: AlbumProvider;
-  name: string;
+  /** Its own name ("Fotos del barco"), or null to show the service's (`albumName`). */
+  label: string | null;
   addedBy: SeatId;
   /** The caller may remove it (added it, or organizes). */
   canRemove: boolean;
@@ -30,13 +31,13 @@ export class PhotosUseCases {
 
   private async actor(principalId: PrincipalId, tripId: TripId) {
     const actor = await this.deps.membership.actor(tripId, principalId);
-    if (!actor) throw forbidden("No eres parte de este viaje");
+    if (!actor) throw forbidden("not_a_member");
     return actor;
   }
 
   private dto(album: Album, actor: { seatId: SeatId; isAdmin: boolean }): AlbumDTO {
     const p = album.toPrimitives();
-    return { id: p.id, url: p.url, provider: p.provider, name: album.name, addedBy: p.addedBy, canRemove: actor.isAdmin || p.addedBy === actor.seatId };
+    return { id: p.id, url: p.url, provider: p.provider, label: p.label, addedBy: p.addedBy, canRemove: actor.isAdmin || p.addedBy === actor.seatId };
   }
 
   listAlbums(principalId: PrincipalId, tripId: TripId): Promise<Result<AlbumDTO[]>> {
@@ -62,7 +63,7 @@ export class PhotosUseCases {
     return attempt(async () => {
       const actor = await this.actor(principalId, tripId);
       const album = (await this.deps.albums.list(tripId)).find((a) => a.id === albumId);
-      if (!album) throw notFound("Ese álbum ya no está");
+      if (!album) throw notFound("album_not_found");
       album.assertRemovableBy(actor);
       await this.deps.albums.remove(tripId, albumId);
     });

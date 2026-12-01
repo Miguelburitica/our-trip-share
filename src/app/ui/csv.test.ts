@@ -35,6 +35,33 @@ describe("expensesCsv", () => {
     expect(lines[1]).toBe('2026-11-21;"Cena; postre";Comida;Gasto;La vaca;USD;25,50;4000;102000;51000;51000');
   });
 
+  it("writes English spreadsheets with commas and decimal points", () => {
+    const csv = expensesCsv({
+      baseCurrency: "COP",
+      people: [{ id: "a", name: "Ana" }],
+      nameOf: () => "Ana",
+      locale: "en",
+      expenses: [
+        {
+          occurredAt: "2026-11-22T02:00:00Z",
+          title: null,
+          category: "super",
+          type: "expense",
+          status: "complete",
+          currency: "USD",
+          amount: 2550,
+          baseAmount: 102000,
+          fxRate: "4000.5",
+          payers: [{ seatId: "a" }],
+          shares: [{ seatId: "a", baseAmount: 102000 }],
+        },
+      ],
+    });
+    const lines = csv.replace("\uFEFF", "").trim().split("\r\n");
+    expect(lines[0]).toBe("Date,Expense,Category,Type,Paid by,Currency,Amount,Rate,Amount COP,Ana's share");
+    expect(lines[1]).toBe("2026-11-21,Groceries,Groceries,Expense,Ana,USD,25.50,4000.5,102000,102000");
+  });
+
   it("defuses formulas and quotes separators", () => {
     expect(cell("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
     expect(cell('dijo "hola"')).toBe('"dijo ""hola"""');

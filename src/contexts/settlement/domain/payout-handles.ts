@@ -17,11 +17,11 @@ export function normalizeHandles(input: ReadonlyArray<{ kind: string; value: str
   for (const h of input) {
     const value = String(h.value ?? "").trim().replace(/\s+/g, " ");
     if (!value) continue;
-    if (!(HANDLE_KINDS as readonly string[]).includes(h.kind)) throw validationError("Tipo de cuenta desconocido");
-    if (value.length > 80) throw validationError("Ese dato es demasiado largo");
+    if (!(HANDLE_KINDS as readonly string[]).includes(h.kind)) throw validationError("handle_unknown_kind");
+    if (value.length > 80) throw validationError("handle_too_long");
     out.push({ kind: h.kind as HandleKind, value });
   }
-  if (out.length > MAX_HANDLES) throw validationError(`Máximo ${MAX_HANDLES} formas de pago`);
+  if (out.length > MAX_HANDLES) throw validationError("handles_too_many", { max: MAX_HANDLES });
   return out;
 }
 

@@ -23,9 +23,9 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
   async save(expense: Expense, expectedMoneyVersion: number | null) {
     const current = this.rows.get(expense.id);
     if (current && expectedMoneyVersion !== null && current.moneyVersion !== expectedMoneyVersion) {
-      throw conflict("Alguien editó este gasto mientras tanto");
+      throw conflict("expense_edited_meanwhile");
     }
-    if (current && expectedMoneyVersion === null) throw conflict("El gasto ya existe");
+    if (current && expectedMoneyVersion === null) throw conflict("expense_exists");
     this.rows.set(expense.id, structuredClone(expense.toPrimitives()));
   }
 

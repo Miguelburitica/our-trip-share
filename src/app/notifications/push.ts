@@ -26,12 +26,13 @@ export async function pushState(): Promise<PushState> {
   return (await reg?.pushManager.getSubscription()) ? "on" : "off";
 }
 
-export async function enablePush(): Promise<PushState> {
+/** `locale`: the language this device's notices will be written in. */
+export async function enablePush(locale: string): Promise<PushState> {
   if ((await Notification.requestPermission()) !== "granted") return "denied";
   const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register("/sw.js", { scope: "/" }));
   await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY) }));
-  const saved = await savePushSubscriptionAction(sub.toJSON() as { endpoint: string; keys?: { p256dh?: string; auth?: string } });
+  const saved = await savePushSubscriptionAction(sub.toJSON() as { endpoint: string; keys?: { p256dh?: string; auth?: string } }, locale);
   return saved.ok ? "on" : "off";
 }
 

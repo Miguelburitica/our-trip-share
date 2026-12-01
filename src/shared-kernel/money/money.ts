@@ -9,7 +9,7 @@ export interface Money {
 
 export function assertUnits(value: number, label = "amount"): number {
   if (!Number.isSafeInteger(value)) {
-    throw validationError(`${label} must be an integer in currency units`, { [label]: value });
+    throw validationError("internal", { reason: `${label} must be an integer in currency units`, [label]: value });
   }
   return value;
 }

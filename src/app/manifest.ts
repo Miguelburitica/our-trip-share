@@ -1,11 +1,20 @@
 import type { MetadataRoute } from "next";
+import { cookies, headers } from "next/headers";
+import { i18nFor } from "@/app/i18n/i18n";
+import { LOCALE_COOKIE, negotiateLocale } from "@/shared-kernel/locale";
 
-export default function manifest(): MetadataRoute.Manifest {
+/**
+ * The install card in the phone's language. Browsers usually fetch the manifest without cookies,
+ * so Accept-Language decides unless the selector's cookie comes along.
+ */
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const [c, h] = await Promise.all([cookies(), headers()]);
+  const i = i18nFor(negotiateLocale(c.get(LOCALE_COOKIE)?.value, h.get("accept-language")));
   return {
     name: "Our Share",
     short_name: "Our Share",
-    description: "Las cuentas del viaje, claras para todos.",
-    lang: "es-CO",
+    description: i.t.common.app.tagline,
+    lang: i.intl,
     start_url: "/",
     scope: "/",
     display: "standalone",

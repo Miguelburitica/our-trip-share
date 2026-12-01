@@ -14,19 +14,19 @@ export function dbError(error: PostgrestError, what: string): Error {
   const text = `${error.message} ${error.details ?? ""}`;
   switch (error.code) {
     case "40001":
-      return conflict("Alguien cambió esto mientras tanto");
+      return conflict("changed_meanwhile");
     case "P0002":
-      return notFound("No lo encontramos");
+      return notFound("not_found_generic");
     case "23505":
       if (/seats_one_(principal|pending)_per_trip/.test(text)) {
-        return new DomainError("already_claimed", "Ya tienes un lugar en este viaje");
+        return new DomainError("already_claimed", "already_in_trip");
       }
-      if (/seats_name_per_trip/.test(text)) return validationError("Ya hay alguien con ese nombre");
-      if (/split_groups_name_per_trip/.test(text)) return validationError("Ya hay un grupo con ese nombre");
-      if (/seats_invite_token_hash_key/.test(text)) return conflict("Intenta de nuevo");
+      if (/seats_name_per_trip/.test(text)) return validationError("name_taken");
+      if (/split_groups_name_per_trip/.test(text)) return validationError("group_name_taken");
+      if (/seats_invite_token_hash_key/.test(text)) return conflict("try_again");
       break;
     case "23514":
-      return validationError("Los montos no cuadran");
+      return validationError("amounts_mismatch");
   }
   return new Error(`Supabase ${what} failed: ${error.code} ${error.message}`);
 }

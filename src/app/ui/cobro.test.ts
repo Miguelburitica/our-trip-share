@@ -10,6 +10,12 @@ describe("cobroMessage", () => {
     );
   });
 
+  it("writes it in English for English speakers", () => {
+    expect(cobroMessage({ ...base, handle: "@mateo", locale: "en" })).toBe(
+      "Hi Juli, for *Cartagena* you owe me $641,000.\nTo pay me: @mateo\nDetails: https://x/t/1/cuentas",
+    );
+  });
+
   it("leaves the handle line out when there is none", () => {
     expect(cobroMessage({ ...base, handle: "  " })).not.toContain("pagarme");
   });

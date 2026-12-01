@@ -1,0 +1,71 @@
+import { messages } from "../define";
+
+/** Fotos: the trip's shared albums on whatever service the group uses. */
+export const photos = messages({
+  es: {
+    backLabel: "Volver a Viaje",
+    title: "Fotos",
+    intro: "Un álbum compartido donde todos suben las suyas, en el servicio que ya usen.",
+    howTo: "¿Aún no tienen álbum? Así se crea",
+    googleTitle: "Google Fotos · lo más fácil si hay iPhone y Android",
+    googleBody:
+      "En la app Google Fotos: Compartir → Crear álbum compartido → ponle nombre. Abre el álbum, toca Compartir y copia el enlace. Deja activado \"Colaborar\" para que todos puedan subir.",
+    icloudTitle: "iCloud · si todos tienen iPhone",
+    icloudBody:
+      "En Fotos: Álbumes → + → Nuevo álbum compartido. En las opciones del álbum activa \"Sitio web público\" para tener un enlace. Desde Android se ve, pero solo suben quienes tienen iPhone.",
+    otherTitle: "Otros",
+    otherBody:
+      "Dropbox, OneDrive, Amazon Photos o Flickr también sirven: crea una carpeta o álbum compartido y pega aquí su enlace. Puedes tener varios, por ejemplo uno por día o uno para las fotos de la cámara.",
+    shareText: "Fotos del viaje: súbelas aquí",
+    confirmRemove: "¿Quitar \"{name}\" del viaje? El álbum sigue existiendo en {service}.",
+    addedByYou: "lo agregaste tú",
+    addedBy: "lo agregó {name}",
+    open: "Abrir álbum",
+    copied: "Copiado",
+    share: "Compartir",
+    removeLabel: "Quitar {name}",
+    remove: "Quitar",
+    addFirst: "Agrega el álbum del viaje",
+    addAnother: "Agregar otro álbum",
+    urlPlaceholder: "Pega el enlace: photos.app.goo.gl/…",
+    otherService: "Enlace de otro servicio",
+    badLink: "Ese enlace no se ve bien",
+    labelPlaceholder: "Nombre (opcional): Fotos del barco",
+    labelLabel: "Nombre del álbum",
+    adding: "Agregando…",
+    add: "Agregar álbum",
+  },
+  en: {
+    backLabel: "Back to Trip",
+    title: "Photos",
+    intro: "A shared album where everyone uploads theirs, on the service you already use.",
+    howTo: "No album yet? Here's how to make one",
+    googleTitle: "Google Photos · easiest with both iPhone and Android",
+    googleBody:
+      "In the Google Photos app: Share → Create shared album → give it a name. Open the album, tap Share and copy the link. Leave \"Collaborate\" on so everyone can upload.",
+    icloudTitle: "iCloud · if everyone has an iPhone",
+    icloudBody:
+      "In Photos: Albums → + → New Shared Album. In the album's options turn on \"Public Website\" to get a link. Android users can see it, but only iPhone users can upload.",
+    otherTitle: "Others",
+    otherBody:
+      "Dropbox, OneDrive, Amazon Photos or Flickr work too: create a shared folder or album and paste its link here. You can have several, for example one per day or one for the camera photos.",
+    shareText: "Trip photos: upload yours here",
+    confirmRemove: "Remove \"{name}\" from the trip? The album still exists on {service}.",
+    addedByYou: "you added it",
+    addedBy: "{name} added it",
+    open: "Open album",
+    copied: "Copied",
+    share: "Share",
+    removeLabel: "Remove {name}",
+    remove: "Remove",
+    addFirst: "Add the trip's album",
+    addAnother: "Add another album",
+    urlPlaceholder: "Paste the link: photos.app.goo.gl/…",
+    otherService: "Link from another service",
+    badLink: "That link doesn't look right",
+    labelPlaceholder: "Name (optional): Boat photos",
+    labelLabel: "Album name",
+    adding: "Adding…",
+    add: "Add album",
+  },
+});

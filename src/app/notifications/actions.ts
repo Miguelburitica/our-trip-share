@@ -2,9 +2,13 @@
 
 import { currentPrincipal } from "@/composition/auth";
 import { getContainer } from "@/composition/server";
+import { isLocale } from "@/shared-kernel/locale";
 
 /** "Activar avisos" on this device: stores its Web Push subscription for the signed-in person. */
-export async function savePushSubscriptionAction(sub: { endpoint: string; keys?: { p256dh?: string; auth?: string } }): Promise<{ ok: boolean }> {
+export async function savePushSubscriptionAction(
+  sub: { endpoint: string; keys?: { p256dh?: string; auth?: string } },
+  locale: string,
+): Promise<{ ok: boolean }> {
   const principal = await currentPrincipal();
   if (!principal) return { ok: false };
   try {
@@ -12,7 +16,7 @@ export async function savePushSubscriptionAction(sub: { endpoint: string; keys?:
       endpoint: String(sub.endpoint),
       p256dh: String(sub.keys?.p256dh ?? ""),
       auth: String(sub.keys?.auth ?? ""),
-    });
+    }, isLocale(locale) ? locale : "es");
     return { ok: true };
   } catch {
     return { ok: false };

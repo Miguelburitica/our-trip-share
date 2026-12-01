@@ -18,11 +18,11 @@ export function reviewShare(
   input: { tripId: TripId; seatId: SeatId; status: string; note?: string | null },
   now: Date,
 ): ShareReview {
-  if (input.status !== "ok" && input.status !== "question") throw validationError("Respuesta desconocida");
+  if (input.status !== "ok" && input.status !== "question") throw validationError("review_unknown_status");
   const note = input.status === "question" ? (input.note ?? "").trim().replace(/\s+/g, " ") : null;
   if (input.status === "question") {
-    if (!note) throw validationError("Escribe tu pregunta");
-    if (note.length > MAX_QUESTION) throw validationError(`Máximo ${MAX_QUESTION} caracteres`);
+    if (!note) throw validationError("review_question_required");
+    if (note.length > MAX_QUESTION) throw validationError("review_question_too_long", { max: MAX_QUESTION });
   }
   return { tripId: input.tripId, seatId: input.seatId, status: input.status, note, updatedAt: now };
 }

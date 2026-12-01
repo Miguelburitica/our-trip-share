@@ -1,3 +1,4 @@
+import { albumName } from "@/contexts/photos/domain/album";
 import type {
   ExpenseRepository,
   FxRateProvider,
@@ -173,7 +174,7 @@ export function createContainer(repos: Repositories, opts: ContainerOptions = {}
       clock,
       // After the response in the app (`defer`); right away in tests.
       onAdded: (tripId, by, album) => {
-        const task = () => notifications.albumAdded(tripId, by, album.name);
+        const task = () => notifications.albumAdded(tripId, by, (locale) => albumName(album, locale));
         return opts.defer ? opts.defer(task) : task();
       },
     }),

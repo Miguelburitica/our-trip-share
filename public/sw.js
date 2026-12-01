@@ -59,15 +59,33 @@ async function networkFirst(req, url) {
     // A screen never opened before: fall back to quick add of the same trip if we have it.
     const trip = url.pathname.match(/^\/t\/[^/]+/)?.[0];
     const add = trip && (await cache.match(`${trip}/nuevo`));
-    return add ?? offlinePage();
+    return add ?? (await offlinePage());
   }
 }
 
-function offlinePage() {
-  const html = `<!doctype html><html lang="es-CO"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sin conexión · Our Share</title><body style="margin:0;font-family:system-ui,sans-serif;background:#f4f7fb;color:#0e1f3a;display:grid;place-items:center;min-height:100dvh;text-align:center;padding:24px">
-<div><p style="font-size:20px;font-weight:700;margin:0 0 8px">Sin conexión</p>
-<p style="color:#52637e;margin:0">Abre el viaje una vez con señal para poder usarlo sin conexión.</p></div></body></html>`;
+/* The offline page speaks the app's language: the selector's cookie, else the phone's. Same words as src/app/i18n. */
+const OFFLINE = {
+  es: { lang: "es-CO", title: "Sin conexión", body: "Abre el viaje una vez con señal para poder usarlo sin conexión." },
+  en: { lang: "en-US", title: "You're offline", body: "Open the trip once while you have signal so you can use it offline." },
+};
+
+async function offlineLocale() {
+  try {
+    const cookie = self.cookieStore ? await self.cookieStore.get("locale") : null;
+    if (cookie && OFFLINE[cookie.value]) return cookie.value;
+  } catch {
+    // No cookieStore (Safari, Firefox): fall back to the phone's language.
+  }
+  const phone = (self.navigator.languages || [self.navigator.language || ""]).map((l) => l.toLowerCase().split("-")[0]);
+  return phone.find((l) => OFFLINE[l]) || "es";
+}
+
+async function offlinePage() {
+  const t = OFFLINE[await offlineLocale()];
+  const html = `<!doctype html><html lang="${t.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${t.title} · Our Share</title><body style="margin:0;font-family:system-ui,sans-serif;background:#f4f7fb;color:#0e1f3a;display:grid;place-items:center;min-height:100dvh;text-align:center;padding:24px">
+<div><p style="font-size:20px;font-weight:700;margin:0 0 8px">${t.title}</p>
+<p style="color:#52637e;margin:0">${t.body}</p></div></body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 

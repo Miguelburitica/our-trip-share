@@ -19,13 +19,13 @@ export function stableHash(input: string): number {
  */
 export function allocate(total: number, weights: readonly number[], tieKeys: readonly string[]): number[] {
   assertUnits(total, "total");
-  if (weights.length === 0) throw validationError("Nothing to allocate to");
-  if (weights.length !== tieKeys.length) throw validationError("weights and tieKeys differ in length");
+  if (weights.length === 0) throw validationError("internal", { reason: "Nothing to allocate to" });
+  if (weights.length !== tieKeys.length) throw validationError("internal", { reason: "weights and tieKeys differ in length" });
   for (const w of weights) {
-    if (!Number.isSafeInteger(w) || w < 0) throw validationError("Weights must be non-negative integers");
+    if (!Number.isSafeInteger(w) || w < 0) throw validationError("internal", { reason: "Weights must be non-negative integers" });
   }
   const weightSum = weights.reduce((a, b) => a + BigInt(b), 0n);
-  if (weightSum === 0n) throw validationError("At least one weight must be positive");
+  if (weightSum === 0n) throw validationError("internal", { reason: "At least one weight must be positive" });
 
   const negative = total < 0;
   const abs = BigInt(Math.abs(total));

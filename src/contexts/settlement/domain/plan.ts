@@ -32,7 +32,7 @@ export function planSimplified(balances: Balances, dust = 0): Transfer[] {
 
 /** Vía organizador: everyone settles with the hub. */
 export function planHub(balances: Balances, hub: SeatId, dust = 0): Transfer[] {
-  if (!balances.has(hub)) throw validationError("El organizador no está en el viaje");
+  if (!balances.has(hub)) throw validationError("hub_not_in_trip");
   const transfers: Transfer[] = [];
   const sorted = [...balances].sort(byAmountThenId);
   for (const [seat, v] of [...sorted].reverse()) {

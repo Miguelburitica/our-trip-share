@@ -136,7 +136,7 @@ export class BalanceNotice {
 
   /** Only the person it's addressed to can mark it as seen. Idempotent. */
   dismiss(actor: SeatId, now: Date): void {
-    if (actor !== this.props.seatId) throw forbidden("Este aviso es de otra persona");
+    if (actor !== this.props.seatId) throw forbidden("notice_not_yours");
     this.props.dismissedAt ??= now;
   }
 

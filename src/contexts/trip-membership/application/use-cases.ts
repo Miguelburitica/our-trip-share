@@ -124,7 +124,7 @@ export class TripMembershipUseCases {
 
   private async load(tripId: TripId): Promise<Trip> {
     const trip = await this.deps.trips.get(tripId);
-    if (!trip) throw notFound("No encontramos ese viaje");
+    if (!trip) throw notFound("trip_not_found");
     return trip;
   }
 
@@ -332,15 +332,17 @@ export class TripMembershipUseCases {
 
   /**
    * The bits of a trip the read-only summary shows (the caller already checked the link): name,
-   * dates and people's names. Never links, tokens or who is signed in.
+   * dates and people's names (`potSeatId` marks la vaca, which the screen names). Never links,
+   * tokens or who is signed in.
    */
-  publicTripInfo(tripId: TripId): Promise<Result<{ name: string; startDate: string | null; endDate: string | null; names: Record<string, string> }>> {
+  publicTripInfo(
+    tripId: TripId,
+  ): Promise<Result<{ name: string; startDate: string | null; endDate: string | null; names: Record<string, string>; potSeatId: string | null }>> {
     return attempt(async () => {
       const trip = await this.deps.trips.get(tripId);
-      if (!trip) throw notFound("No encontramos ese viaje");
+      if (!trip) throw notFound("trip_not_found");
       const names: Record<string, string> = Object.fromEntries(trip.allSeats.map((s) => [s.id, s.displayName]));
-      if (trip.pot) names[trip.pot.id] = "La vaca";
-      return { name: trip.name, startDate: trip.startDate, endDate: trip.endDate, names };
+      return { name: trip.name, startDate: trip.startDate, endDate: trip.endDate, names, potSeatId: trip.pot?.id ?? null };
     });
   }
 

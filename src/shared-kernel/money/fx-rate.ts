@@ -7,7 +7,7 @@ const MAX_SCALE = 12;
 
 /** Integer division rounded half-to-even, for any sign. */
 export function divideHalfEven(numerator: bigint, denominator: bigint): bigint {
-  if (denominator === 0n) throw validationError("Division by zero");
+  if (denominator === 0n) throw validationError("internal", { reason: "Division by zero" });
   if (denominator < 0n) {
     numerator = -numerator;
     denominator = -denominator;
@@ -33,11 +33,11 @@ export class FxRate {
 
   static parse(value: string): FxRate {
     const match = DECIMAL.exec(value.trim());
-    if (!match) throw validationError("FX rate must be a positive decimal", { rate: value });
+    if (!match) throw validationError("rate_invalid", { reason: "FX rate must be a positive decimal", rate: value });
     const fraction = (match[2] ?? "").replace(/0+$/, "");
-    if (fraction.length > MAX_SCALE) throw validationError("FX rate has too many decimals", { rate: value });
+    if (fraction.length > MAX_SCALE) throw validationError("rate_invalid", { reason: "FX rate has too many decimals", rate: value });
     const numerator = BigInt(match[1] + fraction);
-    if (numerator === 0n) throw validationError("FX rate must be greater than zero", { rate: value });
+    if (numerator === 0n) throw validationError("rate_invalid", { reason: "FX rate must be greater than zero", rate: value });
     return new FxRate(numerator, fraction.length);
   }
 
@@ -58,14 +58,14 @@ export class FxRate {
   ): FxRate {
     assertUnits(amountUnits);
     assertUnits(chargeUnits);
-    if (amountUnits <= 0 || chargeUnits <= 0) throw validationError("Amount and charge must be positive");
+    if (amountUnits <= 0 || chargeUnits <= 0) throw validationError("card_charge_positive");
     const ef = BigInt(CURRENCIES[from].exponent);
     const et = BigInt(CURRENCIES[to].exponent);
     const numerator = divideHalfEven(
       BigInt(chargeUnits) * 10n ** ef * 10n ** BigInt(scale),
       BigInt(amountUnits) * 10n ** et,
     );
-    if (numerator <= 0n) throw validationError("Derived FX rate is zero");
+    if (numerator <= 0n) throw validationError("rate_invalid", { reason: "Derived FX rate is zero" });
     return FxRate.normalized(numerator, scale);
   }
 
@@ -90,7 +90,7 @@ export class FxRate {
     const denominator = 10n ** BigInt(ef + this.scale);
     const result = divideHalfEven(numerator, denominator);
     const n = Number(result);
-    if (!Number.isSafeInteger(n)) throw validationError("Converted amount is too large");
+    if (!Number.isSafeInteger(n)) throw validationError("amount_too_large");
     return n;
   }
 
