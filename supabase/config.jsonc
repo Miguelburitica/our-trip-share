@@ -503,8 +503,15 @@
     "production": {
       "project_id": "qkichxxvfmltxwvhgwrt",
       "auth": {
-        "site_url": "https://our-trip-share.vercel.app",
-        "additional_redirect_urls": ["https://our-trip-share.vercel.app/**"],
+        // As set in the dashboard (kept here so a push doesn't undo it).
+        "site_url": "https://our-trip-share-miguelburiticas-projects.vercel.app/",
+        "additional_redirect_urls": [
+          "https://our-trip-share.vercel.app/**",
+          "https://our-trip-share-miguelburiticas-projects.vercel.app/",
+          "https://our-trip-share-miguelburiticas-projects.vercel.app/**",
+          "https://our-*-trip-share-miguelburiticas-projects.vercel.app",
+          "https://our-*-trip-share-miguelburiticas-projects.vercel.app/**",
+        ],
         "email": { "max_frequency": "1m0s" },
         // With Resend as SMTP (set in the dashboard: host smtp.resend.com, user "resend", the API key
         // as password), up to 30 sign-in codes an hour.
