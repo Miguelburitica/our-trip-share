@@ -1,6 +1,7 @@
 import type { Clock } from "@/shared-kernel/clock";
 import type { PrincipalId, SeatId, TripId } from "@/shared-kernel/ids";
 import {
+  albumAdded,
   changeToApprove,
   digestMessage,
   joinRequested,
@@ -67,6 +68,13 @@ export class NotificationUseCases {
     return this.run(tripId, (dir) => {
       const seat = seatOf(dir, by);
       return seat ? shareQuestion(dir, seat, note) : [];
+    });
+  }
+
+  albumAdded(tripId: TripId, by: PrincipalId, albumName: string) {
+    return this.run(tripId, (dir) => {
+      const seat = seatOf(dir, by);
+      return seat ? albumAdded(dir, seat, albumName) : [];
     });
   }
 

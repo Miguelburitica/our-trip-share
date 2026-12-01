@@ -26,6 +26,8 @@ export default async function Viaje({
   const { nuevo } = await searchParams;
   const { c, principal, trip, isGuest } = await loadTrip(raw);
   const myHandles = await c.settlement.getMyHandles(principal, trip.id);
+  const albums = await c.photos.listAlbums(principal, trip.id);
+  const albumCount = albums.ok ? albums.value.length : 0;
   const me = trip.seats.find((s) => s.id === trip.mySeatId);
   const canInvite = me?.role === "owner" || me?.role === "admin";
   const waiting = trip.seats.filter((s) => !s.linked && !s.pendingClaim).length;
@@ -121,12 +123,14 @@ export default async function Viaje({
             <p className="text-[15px] font-semibold">Gastos</p>
             <p className="text-[13px] text-muted">Activa</p>
           </div>
-          {["Fotos", "Itinerario"].map((t) => (
-            <div key={t} className="rounded-[22px] bg-tint p-4.5">
-              <p className="text-[15px] font-semibold text-ink-2">{t}</p>
-              <p className="text-[13px] text-muted">Próximamente</p>
-            </div>
-          ))}
+          <Link href={`/t/${trip.id}/fotos`} className="rounded-[22px] bg-surface p-4.5 shadow-card">
+            <p className="text-[15px] font-semibold">Fotos</p>
+            <p className="text-[13px] text-muted">{albumCount === 0 ? "Agrega el álbum" : albumCount === 1 ? "1 álbum" : `${albumCount} álbumes`}</p>
+          </Link>
+          <div className="rounded-[22px] bg-tint p-4.5">
+            <p className="text-[15px] font-semibold text-ink-2">Itinerario</p>
+            <p className="text-[13px] text-muted">Próximamente</p>
+          </div>
         </div>
       </section>
 

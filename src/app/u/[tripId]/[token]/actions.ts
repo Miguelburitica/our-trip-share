@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { ensurePrincipal } from "@/composition/auth";
+import { ensurePrincipal, startFreshGuest } from "@/composition/auth";
 import { getContainer } from "@/composition/server";
 import { SeatId, TripId } from "@/shared-kernel/ids";
 import { ERROR_COPY } from "@/app/ui/copy";
@@ -34,4 +34,10 @@ export async function requestJoinAction(
   });
   revalidatePath(`/u/${tripId}/${token}`);
   return null;
+}
+
+/** "¿No eres Mateo?": a new guest on this device, then back to "¿Quién eres?". */
+export async function switchPersonAction(tripId: string, token: string): Promise<void> {
+  await startFreshGuest();
+  revalidatePath(`/u/${tripId}/${token}`);
 }

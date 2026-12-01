@@ -141,6 +141,16 @@ export function changeToApprove(dir: TripDirectory, by: SeatId, what: string): D
     }));
 }
 
+/** A shared album was added: everyone else learns where to put their photos. */
+export function albumAdded(dir: TripDirectory, by: SeatId, albumName: string): Delivery[] {
+  return linked(dir)
+    .filter((s) => s.seatId !== by)
+    .map((s) => ({
+      to: s.principalId,
+      message: { title: dir.tripName, body: `${nameOf(dir, by)} agregó un álbum (${albumName}). Sube ahí tus fotos del viaje.`, url: `${base(dir)}/fotos`, tag: "album" },
+    }));
+}
+
 /** The evening digest for one person in one trip: "Hoy en Cartagena: 7 gastos · vas en −$230.000". */
 export function digestMessage(dir: TripDirectory, expensesToday: number, balance: number): PushMessage {
   const count = expensesToday === 1 ? "1 gasto" : `${expensesToday} gastos`;

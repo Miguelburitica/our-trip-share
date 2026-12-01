@@ -46,6 +46,10 @@ import type { PushSender, PushSubscriptionRepository } from "@/contexts/notifica
 import { NotificationUseCases } from "@/contexts/notifications/application/use-cases";
 import { InMemoryPushSubscriptionRepository } from "@/contexts/notifications/infrastructure/in-memory-push-subscriptions";
 import { SupabasePushSubscriptionRepository } from "@/contexts/notifications/infrastructure/supabase-push-subscriptions";
+import type { AlbumRepository } from "@/contexts/photos/application/ports";
+import { PhotosUseCases } from "@/contexts/photos/application/use-cases";
+import { InMemoryAlbumRepository } from "@/contexts/photos/infrastructure/in-memory-album-repository";
+import { SupabaseAlbumRepository } from "@/contexts/photos/infrastructure/supabase-album-repository";
 import type { Db } from "@/platform/supabase/db";
 import { systemClock, type Clock } from "@/shared-kernel/clock";
 import { uuidGenerator, type IdGenerator } from "@/shared-kernel/ids";
@@ -56,6 +60,7 @@ import {
   ledgerMembershipReader,
   ledgerReader,
   notificationDirectory,
+  photosMembershipReader,
   reopenCheck,
   settlementMembershipReader,
 } from "./context-adapters";
@@ -65,6 +70,7 @@ export interface Container {
   ledger: ExpenseLedgerUseCases;
   settlement: SettlementUseCases;
   notifications: NotificationUseCases;
+  photos: PhotosUseCases;
 }
 
 /** What each backend must provide: the repositories plus the queries other contexts ask them. */
@@ -81,6 +87,7 @@ export interface Repositories {
   reviews: ShareReviewRepository;
   links: SummaryLinkRepository;
   pushSubscriptions: PushSubscriptionRepository;
+  albums: AlbumRepository;
 }
 
 export interface ContainerOptions {
@@ -108,7 +115,7 @@ export interface ContainerOptions {
 export function createContainer(repos: Repositories, opts: ContainerOptions = {}): Container {
   const clock = opts.clock ?? systemClock;
   const ids = opts.ids ?? uuidGenerator;
-  const { trips, expenses, splitGroups, receipts, held, settlements, notices, handles, snapshots, reviews, links, pushSubscriptions } = repos;
+  const { trips, expenses, splitGroups, receipts, held, settlements, notices, handles, snapshots, reviews, links, pushSubscriptions, albums } = repos;
   const settlement = new SettlementUseCases({
     settlements,
     notices,
@@ -159,6 +166,17 @@ export function createContainer(repos: Repositories, opts: ContainerOptions = {}
     }),
     settlement,
     notifications,
+    photos: new PhotosUseCases({
+      albums,
+      membership: photosMembershipReader(trips),
+      ids,
+      clock,
+      // After the response in the app (`defer`); right away in tests.
+      onAdded: (tripId, by, album) => {
+        const task = () => notifications.albumAdded(tripId, by, album.name);
+        return opts.defer ? opts.defer(task) : task();
+      },
+    }),
   };
 }
 
@@ -177,6 +195,7 @@ export function createMemoryContainer(opts: ContainerOptions = {}): Container {
       reviews: new InMemoryShareReviewRepository(),
       links: new InMemorySummaryLinkRepository(),
       pushSubscriptions: new InMemoryPushSubscriptionRepository(),
+      albums: new InMemoryAlbumRepository(),
     },
     opts,
   );
@@ -197,6 +216,7 @@ export function createSupabaseContainer(db: Db, opts: ContainerOptions = {}): Co
       reviews: new SupabaseShareReviewRepository(db),
       links: new SupabaseSummaryLinkRepository(db),
       pushSubscriptions: new SupabasePushSubscriptionRepository(db),
+      albums: new SupabaseAlbumRepository(db),
     },
     opts,
   );

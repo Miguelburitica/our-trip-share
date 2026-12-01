@@ -123,3 +123,14 @@ Members SHALL NOT be able to create trips, claim, invite or approve seats by cal
 #### Scenario: Direct RPC call
 - **WHEN** an authenticated member calls `claim_seat_with_invite` with the publishable key
 - **THEN** it is rejected with a permission error
+
+### Requirement: Links opened on a phone with someone's session
+When a personal or group link is opened on a device that already has a session, the screen SHALL say whose session it is ("Este teléfono tiene la sesión de Mateo (Cartagena)") unless it's the same name as the seat. It SHALL offer to enter as a different person, which, after a confirmation, drops that session on this device only, clears this device's pending offline expenses (with a warning) and notices, and starts a new guest. Entering with the existing session SHALL stay one tap.
+
+#### Scenario: A borrowed phone
+- **WHEN** Juli's personal link for Tayrona is opened on Mateo's phone, which is signed in for Cartagena
+- **THEN** the screen says the phone has Mateo's session and offers "¿No eres Mateo? Entrar como Juli", which signs Mateo out here and links Juli as a new guest
+
+#### Scenario: Already in the trip under another name
+- **WHEN** the organizer opens a friend's link on their own phone
+- **THEN** it shows "Este teléfono ya está en el viaje como Ana" with "Ir al viaje", and the friend's seat stays unclaimed unless they explicitly switch

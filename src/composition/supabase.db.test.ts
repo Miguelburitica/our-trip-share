@@ -199,6 +199,16 @@ describe.skipIf(!url || !secret)("Supabase repositories (local stack)", () => {
     expect(count).toBe(0);
   });
 
+  it("stores shared album links per trip", async () => {
+    const added = await c.photos.addAlbum(mateo.id, tripId, { url: "https://photos.app.goo.gl/DbTest1", label: "Barco" });
+    if (!added.ok) throw added.error;
+    const listed = await c.photos.listAlbums(mateo.id, tripId);
+    expect(listed.ok && listed.value).toMatchObject([{ url: "https://photos.app.goo.gl/DbTest1", provider: "google", name: "Barco", canRemove: true }]);
+    const twice = await c.photos.addAlbum(mateo.id, tripId, { url: "photos.app.goo.gl/DbTest1" });
+    expect(!twice.ok && twice.error.message).toBe("Ese álbum ya está en el viaje");
+    expect((await c.photos.removeAlbum(mateo.id, tripId, added.value.id)).ok).toBe(true);
+  });
+
   it("stores receipt photos privately and serves them through signed URLs", async () => {
     const scan = await c.ledger.scanReceipt(mateo.id, tripId, { bytes: new Uint8Array([0xff, 0xd8, 0xff]), mediaType: "image/jpeg" });
     if (!scan.ok) throw scan.error;

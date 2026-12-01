@@ -847,3 +847,72 @@ describe("Push notifications", () => {
     expect(await c.notifications.sendDigest()).toBe(0);
   });
 });
+
+describe("Opening a link on a phone that already has a session", () => {
+  it("says whose session it is, from another trip or from this one", async () => {
+    const { c, tripId, seat } = await setup();
+    const juli = PrincipalId("guest-juli");
+    const toJuli = await c.membership.issueInvite(DEMO_PRINCIPAL, tripId, seat("Juli"));
+    if (!toJuli.ok) throw toJuli.error;
+    await c.membership.claimWithInvite(tripId, toJuli.value.token, { id: juli, kind: "guest" });
+
+    // Ana organizes another trip and sends Caro's link; it's opened on Juli's phone.
+    const ana = PrincipalId("user-ana");
+    const other = await c.membership.createTrip({ principal: { id: ana, kind: "user" }, displayName: "Ana", name: "Tayrona", baseCurrency: "COP", people: ["Caro"] });
+    if (!other.ok) throw other.error;
+    const caro = other.value.seats.find((s) => s.displayName === "Caro")!.id as SeatId;
+    const toCaro = await c.membership.issueInvite(ana, other.value.id, caro);
+    if (!toCaro.ok) throw toCaro.error;
+    const preview = await c.membership.previewInvite(other.value.id, toCaro.value.token, juli);
+    expect(preview.ok && preview.value).toMatchObject({ state: "open", seatName: "Caro", viewer: { name: "Juli", tripName: "Cartagena" } });
+
+    // Opened by Ana herself: she's in this trip under her own name.
+    const own = await c.membership.previewInvite(other.value.id, toCaro.value.token, ana);
+    expect(own.ok && own.value).toMatchObject({ state: "member", viewer: { name: "Ana", tripName: "Tayrona" } });
+
+    // No session: nobody to warn about.
+    const fresh = await c.membership.previewInvite(other.value.id, toCaro.value.token, null);
+    expect(fresh.ok && fresh.value.viewer).toBeNull();
+
+    const link = await c.membership.issueJoinLink(ana, other.value.id);
+    if (!link.ok) throw link.error;
+    const group = await c.membership.previewJoinLink(other.value.id, link.value.token, juli);
+    expect(group.ok && group.value).toMatchObject({ state: "open", viewer: { name: "Juli", tripName: "Cartagena" } });
+  });
+});
+
+describe("Shared photo albums", () => {
+  it("lets any member add an album, tells the group, and only the adder or an organizer removes it", async () => {
+    const sent: string[] = [];
+    const push = { send: async (s: { endpoint: string }, m: { body: string }) => (sent.push(`${s.endpoint} ${m.body}`), "sent" as const) };
+    const c = createMemoryContainer({ ids: sequentialIds("al"), push });
+    const tripId = await seedCartagena(c);
+    const trip = await c.membership.getTrip(DEMO_PRINCIPAL, tripId);
+    if (!trip.ok) throw trip.error;
+    const seat = (name: string) => trip.value.seats.find((s) => s.displayName === name)!.id as SeatId;
+    const join = async (name: string) => {
+      const invite = await c.membership.issueInvite(DEMO_PRINCIPAL, tripId, seat(name));
+      if (!invite.ok) throw invite.error;
+      const p = PrincipalId(`guest-${name}`);
+      await c.membership.claimWithInvite(tripId, invite.value.token, { id: p, kind: "guest" });
+      return p;
+    };
+    const leo = await join("Leo");
+    const juli = await join("Juli");
+    await c.notifications.subscribe(juli, { endpoint: "https://push.example/juli", p256dh: "k", auth: "a" });
+
+    const added = await c.photos.addAlbum(leo, tripId, { url: "photos.app.goo.gl/AbC123" });
+    expect(added.ok && added.value).toMatchObject({ provider: "google", name: "Google Fotos", canRemove: true });
+    expect(sent).toEqual(["https://push.example/juli Leo agregó un álbum (Google Fotos). Sube ahí tus fotos del viaje."]);
+
+    const seen = await c.photos.listAlbums(juli, tripId);
+    expect(seen.ok && seen.value.map((a) => [a.url, a.canRemove])).toEqual([["https://photos.app.goo.gl/AbC123", false]]);
+    const id = added.ok ? added.value.id : "";
+    const juliRemoves = await c.photos.removeAlbum(juli, tripId, id);
+    expect(!juliRemoves.ok && juliRemoves.error.code).toBe("forbidden");
+    expect((await c.photos.removeAlbum(DEMO_PRINCIPAL, tripId, id)).ok).toBe(true);
+
+    const stranger = await c.photos.listAlbums(PrincipalId("nobody"), tripId);
+    expect(!stranger.ok && stranger.error.code).toBe("forbidden");
+  });
+});

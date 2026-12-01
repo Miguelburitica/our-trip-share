@@ -40,7 +40,7 @@ export default async function Unirse({ params }: { params: Promise<{ tripId: str
             te toca y anotas lo que pagues. Son {p.people} personas.
           </p>
           <div className="mt-auto flex flex-col gap-4 pt-10">
-            <JoinButton tripId={p.tripId} token={token} seatName={p.seatName} />
+            <JoinButton tripId={p.tripId} token={token} seatName={p.seatName} viewer={p.viewer} />
             <p className={`${ui.hint} text-center`}>Sin crear cuenta. Queda guardado en este teléfono.</p>
           </div>
         </>
@@ -52,7 +52,7 @@ export default async function Unirse({ params }: { params: Promise<{ tripId: str
             lugar pasa a este teléfono y el anterior deja de tener acceso.
           </p>
           <div className="mt-auto flex flex-col gap-4 pt-10">
-            <JoinButton tripId={p.tripId} token={token} seatName={p.seatName} />
+            <JoinButton tripId={p.tripId} token={token} seatName={p.seatName} viewer={p.viewer} />
             <p className={`${ui.hint} text-center`}>Tus gastos y pagos siguen igual.</p>
           </div>
         </>
@@ -64,10 +64,15 @@ export default async function Unirse({ params }: { params: Promise<{ tripId: str
       )}
       {p.state === "member" && (
         <>
-          <p className="text-[17px] text-muted">Ya estás en este viaje con otro nombre.</p>
-          <Link href={`/t/${p.tripId}`} className={`${ui.primary} mt-auto`}>
-            Ir al viaje
-          </Link>
+          <p className="text-[17px] text-muted">
+            Este teléfono ya está en el viaje como <span className="font-semibold text-ink">{p.viewer?.name ?? "otra persona"}</span>.
+          </p>
+          <div className="mt-auto flex flex-col gap-3 pt-10">
+            <Link href={`/t/${p.tripId}`} className={ui.primary}>
+              Ir al viaje
+            </Link>
+            <JoinButton tripId={p.tripId} token={token} seatName={p.seatName} viewer={p.viewer} onlySwitch />
+          </div>
         </>
       )}
     </Shell>

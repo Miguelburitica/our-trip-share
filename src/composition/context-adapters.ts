@@ -10,6 +10,7 @@ import type { SettlementUseCases } from "@/contexts/settlement/application/use-c
 import type { LedgerEntry } from "@/contexts/settlement/domain/ledger-entry";
 import type { DigestSource, NotificationDirectory } from "@/contexts/notifications/application/ports";
 import type { NotificationUseCases } from "@/contexts/notifications/application/use-cases";
+import type { PhotosMembershipReader } from "@/contexts/photos/application/ports";
 import { categoryLabel, type MoneyChange } from "@/contexts/notifications/domain/messages";
 import type { CloseChecks, TripRepository } from "@/contexts/trip-membership/application/ports";
 import type { PrincipalId, SeatId, TripId } from "@/shared-kernel/ids";
@@ -166,6 +167,18 @@ export function notificationDirectory(trips: TripRepository): NotificationDirect
           .filter((s) => !s.awaitingApproval && s.isActive)
           .map((s) => ({ seatId: s.id, name: s.displayName, principalId: s.principalId, isAdmin: s.isAdmin })),
       };
+    },
+  };
+}
+
+/** Photos' view of a trip member: their seat and whether they organize. */
+export function photosMembershipReader(trips: TripRepository): PhotosMembershipReader {
+  return {
+    async actor(tripId, principalId) {
+      const trip = await trips.get(tripId);
+      const seat = trip?.seatOf(principalId);
+      if (!trip || !seat || seat.awaitingApproval) return null;
+      return { seatId: seat.id, isAdmin: seat.isAdmin, tripName: trip.name };
     },
   };
 }

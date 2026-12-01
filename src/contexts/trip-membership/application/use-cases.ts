@@ -88,6 +88,11 @@ export interface InvitePreviewDTO {
    * mine: already yours · taken: link already used by someone else · member: you have another seat here
    */
   state: "open" | "recover" | "mine" | "taken" | "member";
+  /**
+   * Who this device's session already is ("Mateo", in "Cartagena"), when it isn't the seat the link
+   * is for: a borrowed phone must not merge two people into one.
+   */
+  viewer: { name: string; tripName: string } | null;
 }
 
 export interface JoinPreviewDTO {
@@ -99,11 +104,23 @@ export interface JoinPreviewDTO {
   /** open: pick a seat · pending: you asked, waiting for approval · member: you're already in */
   state: "open" | "pending" | "member";
   pendingSeatName: string | null;
+  /** Who this device's session already is, if anyone (see InvitePreviewDTO.viewer). */
+  viewer: { name: string; tripName: string } | null;
 }
 
 /** Application service for the trip-membership context. */
 export class TripMembershipUseCases {
   constructor(private readonly deps: TripMembershipDeps) {}
+
+  /** The name this principal goes by: in this trip if they're in it, else in their latest trip. */
+  private async viewerOf(viewer: PrincipalId | null, here: Trip): Promise<{ name: string; tripName: string } | null> {
+    if (!viewer) return null;
+    const own = here.seatOf(viewer);
+    if (own) return { name: own.displayName, tripName: here.name };
+    const elsewhere = (await this.deps.trips.listForPrincipal(viewer))[0];
+    const seat = elsewhere?.seatOf(viewer);
+    return seat ? { name: seat.displayName, tripName: elsewhere.name } : null;
+  }
 
   private async load(tripId: TripId): Promise<Trip> {
     const trip = await this.deps.trips.get(tripId);
@@ -207,6 +224,7 @@ export class TripMembershipUseCases {
         organizer: trip.owner.displayName,
         people: trip.allSeats.filter((s) => s.isActive).length,
         state: trip.inviteState(this.deps.tokens.hash(token), viewer),
+        viewer: await this.viewerOf(viewer, trip),
       };
     });
   }
@@ -256,6 +274,7 @@ export class TripMembershipUseCases {
           })),
         state: viewer && trip.seatOf(viewer) ? "member" : pending ? "pending" : "open",
         pendingSeatName: pending?.displayName ?? null,
+        viewer: await this.viewerOf(viewer, trip),
       };
     });
   }

@@ -48,6 +48,19 @@ export async function ensurePrincipal(): Promise<Principal> {
   return { id: PrincipalId(data.user.id), kind: "guest" };
 }
 
+/**
+ * "¿No eres Mateo? Entrar como otra persona": drops this device's session (only here: Mateo's
+ * other devices stay signed in) and starts a new guest.
+ */
+export async function startFreshGuest(): Promise<Principal> {
+  if (backend() === "memory") return { id: DEMO_PRINCIPAL, kind: "user" };
+  const supabase = await authClient();
+  await supabase.auth.signOut({ scope: "local" });
+  const { data, error } = await supabase.auth.signInAnonymously();
+  if (error || !data.user) throw new Error(`Guest sign-in failed: ${error?.message ?? "no user"}`);
+  return { id: PrincipalId(data.user.id), kind: "guest" };
+}
+
 export type AuthResult = { ok: true; done?: boolean } | { ok: false; message: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
