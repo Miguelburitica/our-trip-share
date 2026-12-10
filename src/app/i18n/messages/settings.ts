@@ -86,6 +86,7 @@ export const settings = messages({
     more: {
       title: "Más…",
       hint: "Herramientas, avisos, otro dispositivo, idioma y la vaca",
+      hintWithPay: "Cómo te pagan, herramientas, avisos, otro dispositivo, idioma y la vaca",
     },
     pot: {
       label: "La vaca",
@@ -184,6 +185,7 @@ export const settings = messages({
     more: {
       title: "More…",
       hint: "Tools, notifications, another device, language and the kitty",
+      hintWithPay: "How you get paid, tools, notifications, another device, language and the kitty",
     },
     pot: {
       label: "The kitty",

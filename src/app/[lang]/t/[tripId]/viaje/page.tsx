@@ -13,6 +13,7 @@ import { ClaimRequests } from "./claim-requests";
 import { HandlesForm } from "./handles-form";
 import { InviteButton } from "./invite-button";
 import { JoinLinkCard } from "./join-link-card";
+import { OpenOnHash } from "./open-on-hash";
 import { PotCard } from "./pot-card";
 
 export default async function Viaje({
@@ -28,6 +29,9 @@ export default async function Viaje({
   const { t, f, plural } = i;
   const copy = t.settings;
   const myHandles = await c.settlement.getMyHandles(principal, trip.id);
+  const handles = myHandles.ok ? myHandles.value : [];
+  // "Cómo te pagan" asks for attention only until there is one; after that it lives in "Más…".
+  const hasHandles = handles.some((h) => h.value.trim() !== "");
   const albums = await c.photos.listAlbums(principal, trip.id);
   const albumCount = albums.ok ? albums.value.length : 0;
   const me = trip.seats.find((s) => s.id === trip.mySeatId);
@@ -107,17 +111,19 @@ export default async function Viaje({
         {trip.status !== "closed" && <AddPerson tripId={trip.id} />}
       </section>
 
-      <HandlesForm tripId={trip.id} initial={myHandles.ok ? myHandles.value : []} />
+      {!hasHandles && <HandlesForm tripId={trip.id} initial={handles} />}
 
-      <details className="group">
+      <details id="mas" className="group">
         <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card [&::-webkit-details-marker]:hidden">
           <span className="flex flex-1 flex-col">
             <span className="text-[15px] font-semibold">{copy.more.title}</span>
-            <span className="text-[13px] text-muted">{copy.more.hint}</span>
+            <span className="text-[13px] text-muted">{hasHandles ? copy.more.hintWithPay : copy.more.hint}</span>
           </span>
           <span aria-hidden className="text-[20px] text-muted transition-transform group-open:rotate-90">›</span>
         </summary>
         <div className="flex flex-col gap-7 pt-5">
+          {hasHandles && <HandlesForm tripId={trip.id} initial={handles} />}
+
           <section aria-label={copy.tools} className="flex flex-col gap-2.5">
             <h2 className="px-1 text-[15px] font-semibold">{copy.tools}</h2>
             <div className="grid grid-cols-2 gap-2.5">
@@ -158,6 +164,7 @@ export default async function Viaje({
           )}
         </div>
       </details>
+      <OpenOnHash detailsId="mas" />
 
       {real && (
         <nav className="flex flex-col items-center gap-4 pt-2">

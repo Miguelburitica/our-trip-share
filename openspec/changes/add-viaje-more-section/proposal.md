@@ -6,8 +6,8 @@ Bounded context: **presentation** only (Viaje screen). No domain, data or rule c
 
 ## What Changes
 
-- Viaje shows, in order: the trip link, Personas (with "+ Agregar persona"), Cómo te pagan, and one collapsed "Más…" card.
-- "Más…" holds Herramientas (Gastos, Fotos, Itinerario), Avisos en este teléfono, Abrir en otro dispositivo, Idioma and La vaca.
+- Viaje shows, in order: the trip link, Personas (with "+ Agregar persona"), Cómo te pagan only while the member has none saved, and one collapsed "Más…" card.
+- "Más…" holds Cómo te pagan (once one is saved; `viaje#pagos` opens it there), Herramientas (Gastos, Fotos, Itinerario), Avisos en este teléfono, Abrir en otro dispositivo, Idioma and La vaca.
 - La vaca's intro starts with "Opcional." Inicio, Cuentas and quick add only mention la vaca once a trip has one, as before.
 
 ## Impact
