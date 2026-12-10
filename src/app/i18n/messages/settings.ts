@@ -85,7 +85,7 @@ export const settings = messages({
     },
     more: {
       title: "Más…",
-      hint: "Opciones que pocos viajes usan",
+      hint: "Herramientas, avisos, otro dispositivo, idioma y la vaca",
     },
     pot: {
       label: "La vaca",
@@ -183,7 +183,7 @@ export const settings = messages({
     },
     more: {
       title: "More…",
-      hint: "Options few trips need",
+      hint: "Tools, notifications, another device, language and the kitty",
     },
     pot: {
       label: "The kitty",

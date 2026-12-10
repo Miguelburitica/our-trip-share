@@ -109,43 +109,43 @@ export default async function Viaje({
 
       <HandlesForm tripId={trip.id} initial={myHandles.ok ? myHandles.value : []} />
 
-      {real && <PushToggle />}
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card [&::-webkit-details-marker]:hidden">
+          <span className="flex flex-1 flex-col">
+            <span className="text-[15px] font-semibold">{copy.more.title}</span>
+            <span className="text-[13px] text-muted">{copy.more.hint}</span>
+          </span>
+          <span aria-hidden className="text-[20px] text-muted transition-transform group-open:rotate-90">›</span>
+        </summary>
+        <div className="flex flex-col gap-7 pt-5">
+          <section aria-label={copy.tools} className="flex flex-col gap-2.5">
+            <h2 className="px-1 text-[15px] font-semibold">{copy.tools}</h2>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-[22px] bg-surface p-4.5 shadow-card">
+                <p className="text-[15px] font-semibold">{copy.toolExpenses}</p>
+                <p className="text-[13px] text-muted">{copy.toolOn}</p>
+              </div>
+              <Link href={`/t/${trip.id}/fotos`} className="rounded-[22px] bg-surface p-4.5 shadow-card">
+                <p className="text-[15px] font-semibold">{copy.toolPhotos}</p>
+                <p className="text-[13px] text-muted">{albumCount === 0 ? copy.addAlbum : plural(copy.albums, albumCount)}</p>
+              </Link>
+              <div className="rounded-[22px] bg-tint p-4.5">
+                <p className="text-[15px] font-semibold text-ink-2">{copy.toolItinerary}</p>
+                <p className="text-[13px] text-muted">{copy.soon}</p>
+              </div>
+            </div>
+          </section>
 
-      {real && <DeviceLinkCard next={`/t/${trip.id}`} />}
+          {real && <PushToggle />}
 
-      <section aria-label={t.common.language.label} className="flex flex-col gap-2.5">
-        <h2 className="px-1 text-[15px] font-semibold">{t.common.language.label}</h2>
-        <LanguageSelect />
-      </section>
+          {real && <DeviceLinkCard next={`/t/${trip.id}`} />}
 
-      <section aria-label={copy.tools} className="flex flex-col gap-2.5">
-        <h2 className="px-1 text-[15px] font-semibold">{copy.tools}</h2>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-[22px] bg-surface p-4.5 shadow-card">
-            <p className="text-[15px] font-semibold">{copy.toolExpenses}</p>
-            <p className="text-[13px] text-muted">{copy.toolOn}</p>
-          </div>
-          <Link href={`/t/${trip.id}/fotos`} className="rounded-[22px] bg-surface p-4.5 shadow-card">
-            <p className="text-[15px] font-semibold">{copy.toolPhotos}</p>
-            <p className="text-[13px] text-muted">{albumCount === 0 ? copy.addAlbum : plural(copy.albums, albumCount)}</p>
-          </Link>
-          <div className="rounded-[22px] bg-tint p-4.5">
-            <p className="text-[15px] font-semibold text-ink-2">{copy.toolItinerary}</p>
-            <p className="text-[13px] text-muted">{copy.soon}</p>
-          </div>
-        </div>
-      </section>
+          <section aria-label={t.common.language.label} className="flex flex-col gap-2.5">
+            <h2 className="px-1 text-[15px] font-semibold">{t.common.language.label}</h2>
+            <LanguageSelect />
+          </section>
 
-      {(trip.pot || (canInvite && trip.status !== "closed")) && (
-        <details className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card [&::-webkit-details-marker]:hidden">
-            <span className="flex flex-1 flex-col">
-              <span className="text-[15px] font-semibold">{copy.more.title}</span>
-              <span className="text-[13px] text-muted">{copy.more.hint}</span>
-            </span>
-            <span aria-hidden className="text-[20px] text-muted transition-transform group-open:rotate-90">›</span>
-          </summary>
-          <div className="flex flex-col gap-7 pt-5">
+          {(trip.pot || (canInvite && trip.status !== "closed")) && (
             <PotCard
               tripId={trip.id}
               pot={trip.pot ? { holderSeatId: trip.pot.holderSeatId } : null}
@@ -155,9 +155,9 @@ export default async function Viaje({
               canManage={canInvite && trip.status !== "closed"}
               mySeatId={trip.mySeatId}
             />
-          </div>
-        </details>
-      )}
+          )}
+        </div>
+      </details>
 
       {real && (
         <nav className="flex flex-col items-center gap-4 pt-2">
