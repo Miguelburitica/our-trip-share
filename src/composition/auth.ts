@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { Principal } from "@/contexts/trip-membership/domain/trip";
-import { authClient } from "@/platform/supabase/clients";
+import { authClient, serviceClient } from "@/platform/supabase/clients";
 import { PrincipalId } from "@/shared-kernel/ids";
 import { DEMO_PRINCIPAL } from "./demo-seed";
 import { backend, getContainer } from "./server";
@@ -114,6 +114,37 @@ export async function verifyEmailCode(email: string, code: string): Promise<Auth
   if (error) return { ok: false, error: "code_invalid" };
   if (guest) await upgradeGuest(guest.id);
   return { ok: true };
+}
+
+/**
+ * "Abrir en otro dispositivo": a one-time sign-in token for the caller's own account, so their
+ * phone (or computer) opens the same session without typing an email code. It is Supabase's own
+ * magic-link token, generated server-side and never emailed: single use, expires with the email OTP
+ * (1 hour), and only the hash travels in the link. Guests have no email to bind it to: they save
+ * their access first.
+ */
+export async function issueDeviceLink(): Promise<{ ok: true; tokenHash: string } | { ok: false; error: "guest" | "unavailable" }> {
+  if (backend() === "memory") return { ok: false, error: "unavailable" };
+  const principal = await currentPrincipal();
+  if (!principal) return { ok: false, error: "unavailable" };
+  if (principal.kind === "guest") return { ok: false, error: "guest" };
+  // The email comes from the verified user, never from the client.
+  const { data } = await (await authClient()).auth.getUser();
+  const email = data.user?.email;
+  if (!email || data.user?.id !== principal.id) return { ok: false, error: "guest" };
+  const { data: link, error } = await serviceClient().auth.admin.generateLink({ type: "magiclink", email });
+  const tokenHash = link?.properties?.hashed_token;
+  if (error || !tokenHash || link.user?.id !== principal.id) return { ok: false, error: "unavailable" };
+  return { ok: true, tokenHash };
+}
+
+/** The other device's side: trades the token for a session of that account (replaces any session here). */
+export async function openDeviceLink(tokenHash: string): Promise<boolean> {
+  if (backend() === "memory" || !/^[A-Za-z0-9_-]{16,128}$/.test(tokenHash)) return false;
+  const supabase = await authClient();
+  // On success the new session's cookies replace whatever this device had; on failure it keeps it.
+  const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
+  return !error && !!data.session;
 }
 
 export async function signOut() {

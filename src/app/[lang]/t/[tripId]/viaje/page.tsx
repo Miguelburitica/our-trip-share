@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PushToggle } from "@/app/notifications/push-toggle";
+import { DeviceLinkCard } from "@/app/device/device-link-card";
 import { SignOutButton } from "@/app/offline/sign-out-button";
 import QRCode from "qrcode";
 import { requestOrigin } from "@/app/ui/origin";
@@ -7,6 +8,7 @@ import { backend } from "@/composition/server";
 import { getI18n } from "@/app/i18n/server";
 import { LanguageSelect } from "@/app/i18n/language-select";
 import { loadTrip } from "../data";
+import { AddPerson } from "./add-person";
 import { ClaimRequests } from "./claim-requests";
 import { HandlesForm } from "./handles-form";
 import { InviteButton } from "./invite-button";
@@ -102,21 +104,14 @@ export default async function Viaje({
             </li>
           ))}
         </ul>
+        {trip.status !== "closed" && <AddPerson tripId={trip.id} />}
       </section>
 
       <HandlesForm tripId={trip.id} initial={myHandles.ok ? myHandles.value : []} />
 
-      <PotCard
-        tripId={trip.id}
-        pot={trip.pot ? { holderSeatId: trip.pot.holderSeatId } : null}
-        people={trip.seats
-          .filter((s) => s.status === "active" && !s.awaitingApproval)
-          .map((s) => ({ id: s.id as string, name: s.id === trip.mySeatId ? f(copy.nameYou, { name: s.displayName }) : s.displayName }))}
-        canManage={canInvite && trip.status !== "closed"}
-        mySeatId={trip.mySeatId}
-      />
-
       {real && <PushToggle />}
+
+      {real && <DeviceLinkCard next={`/t/${trip.id}`} />}
 
       <section aria-label={t.common.language.label} className="flex flex-col gap-2.5">
         <h2 className="px-1 text-[15px] font-semibold">{t.common.language.label}</h2>
@@ -140,6 +135,29 @@ export default async function Viaje({
           </div>
         </div>
       </section>
+
+      {(trip.pot || (canInvite && trip.status !== "closed")) && (
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card [&::-webkit-details-marker]:hidden">
+            <span className="flex flex-1 flex-col">
+              <span className="text-[15px] font-semibold">{copy.more.title}</span>
+              <span className="text-[13px] text-muted">{copy.more.hint}</span>
+            </span>
+            <span aria-hidden className="text-[20px] text-muted transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <div className="flex flex-col gap-7 pt-5">
+            <PotCard
+              tripId={trip.id}
+              pot={trip.pot ? { holderSeatId: trip.pot.holderSeatId } : null}
+              people={trip.seats
+                .filter((s) => s.status === "active" && !s.awaitingApproval)
+                .map((s) => ({ id: s.id as string, name: s.id === trip.mySeatId ? f(copy.nameYou, { name: s.displayName }) : s.displayName }))}
+              canManage={canInvite && trip.status !== "closed"}
+              mySeatId={trip.mySeatId}
+            />
+          </div>
+        </details>
+      )}
 
       {real && (
         <nav className="flex flex-col items-center gap-4 pt-2">

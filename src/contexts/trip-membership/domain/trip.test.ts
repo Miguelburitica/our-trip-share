@@ -118,6 +118,17 @@ describe("Trip lifecycle", () => {
     trip.reopen(owner(trip));
     expect(trip.status).toBe("settling");
   });
+
+  it("adds someone to a trip under way, who joins new expenses by default, but not to a closed one", () => {
+    const trip = cartagena();
+    trip.startSettling(owner(trip));
+    const sofi = trip.addSeat(owner(trip), "Sofi", SeatId("seat-sofi"));
+    expect(sofi.isLinked).toBe(false);
+    expect(trip.defaultParticipantIds()).toContain(sofi.id);
+    expect(code(() => trip.addSeat(owner(trip), "sofi", SeatId("seat-sofi-2")))).toBe("conflict");
+    trip.close(owner(trip), { drafts: 0, pendingSettlements: 0, pendingApprovals: 0 });
+    expect(code(() => trip.addSeat(owner(trip), "Pablo", SeatId("seat-pablo")))).toBe("invalid_state");
+  });
 });
 
 describe("Base currency lock and settle mode", () => {

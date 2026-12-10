@@ -236,6 +236,23 @@ export async function issueInviteAction(tripId: string, seatId: string, recover 
   };
 }
 
+/**
+ * "Agregar persona" on a trip already under way: a new seat nobody uses yet, invited like the rest.
+ * New expenses include them by default; past expenses stay as they were.
+ */
+export async function addSeatAction(tripId: string, name: string): Promise<{ ok: true; seatId: string } | { ok: false; message: string }> {
+  const { id: principal } = await requirePrincipal();
+  const c = await getContainer();
+  const before = await c.membership.getTrip(principal, TripId(tripId));
+  if (!before.ok) return { ok: false, message: await say(before.error) };
+  const r = await c.membership.addSeat(principal, TripId(tripId), String(name ?? "").slice(0, 40));
+  if (!r.ok) return { ok: false, message: await say(r.error) };
+  const known = new Set(before.value.seats.map((s) => s.id as string));
+  const added = r.value.seats.find((s) => !known.has(s.id));
+  revalidatePath(`/t/${tripId}`, "layout");
+  return { ok: true, seatId: added?.id ?? "" };
+}
+
 /** "Entendido" on a "Tu saldo cambió" card. */
 export async function dismissNoticeAction(tripId: string, noticeId: string): Promise<void> {
   const { id: principal } = await requirePrincipal();

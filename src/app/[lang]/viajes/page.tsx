@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requirePrincipal } from "@/composition/auth";
-import { getContainer } from "@/composition/server";
+import { backend, getContainer } from "@/composition/server";
 import { getI18n } from "@/app/i18n/server";
 import { ui } from "@/app/ui/styles";
+import { DeviceLinkCard } from "@/app/device/device-link-card";
 
 /** Reads the session, so it blocks on purpose. */
 export const instant = false;
@@ -34,6 +35,11 @@ export default async function Viajes() {
       <Link href="/nuevo-viaje" className={ui.primary}>
         {t.entry.trips.new}
       </Link>
+      {backend() === "supabase" && principal.kind === "user" && (
+        <div className="pt-6">
+          <DeviceLinkCard next="/viajes" />
+        </div>
+      )}
     </main>
   );
 }

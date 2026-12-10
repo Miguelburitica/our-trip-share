@@ -208,6 +208,7 @@ export class Trip {
 
   addSeat(actorId: SeatId, displayName: string, newSeatId: SeatId): Seat {
     this.requireActiveMember(actorId);
+    if (this.props.status === "closed") throw invalidState("trip_closed");
     const name = normalizeName(displayName);
     if (!name) throw validationError("name_required");
     if (this.seats.some((s) => nameKey(s.displayName) === nameKey(name))) {
