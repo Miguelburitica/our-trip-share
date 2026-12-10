@@ -141,6 +141,15 @@ export default async function Viaje({
         </div>
       )}
 
+      {/* Phone only, right above "Más…" (same order, earlier in the DOM); the Mac has Fotos in the side menu. */}
+      <Link href={`/t/${trip.id}/fotos`} className="flex items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card max-lg:order-7 lg:hidden">
+        <span className="flex flex-1 flex-col">
+          <span className="text-[15px] font-semibold">{copy.toolPhotos}</span>
+          <span className="text-[13px] text-muted">{albumCount === 0 ? copy.addAlbum : plural(copy.albums, albumCount)}</span>
+        </span>
+        <span aria-hidden className="text-[20px] text-muted">›</span>
+      </Link>
+
       {/* On the Mac "Más…" stays open (OpenOnHash opens it there) and its summary is just a heading. */}
       <details id="mas" className="group max-lg:order-7">
         <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card [&::-webkit-details-marker]:hidden lg:pointer-events-none lg:bg-transparent lg:px-1 lg:py-0 lg:shadow-none">
