@@ -4,7 +4,7 @@ import type { ReceiptStore } from "../application/ports";
 import type { ReceiptImage } from "../domain/receipt";
 
 const BUCKET = "receipts";
-const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" } as const;
 
 /** Private Supabase Storage bucket; only the server (service role) reads and writes it. */
 export class SupabaseReceiptStore implements ReceiptStore {

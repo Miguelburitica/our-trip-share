@@ -2,7 +2,7 @@ import type { TripId } from "@/shared-kernel/ids";
 import type { ReceiptStore } from "../application/ports";
 import type { ReceiptImage } from "../domain/receipt";
 
-const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" } as const;
 
 /** Demo/tests: photos kept in memory and served back as data URLs. */
 export class InMemoryReceiptStore implements ReceiptStore {

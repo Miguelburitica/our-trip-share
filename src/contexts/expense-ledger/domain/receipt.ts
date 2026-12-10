@@ -3,7 +3,8 @@ import type { TripId } from "@/shared-kernel/ids";
 import { CURRENCIES, isCurrencyCode, type CurrencyCode } from "@/shared-kernel/money/currency";
 import { CATEGORIES, type Category } from "./expense";
 
-export const RECEIPT_MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+/** Photos, and PDFs (hotel, airline and electronic invoices usually arrive as PDF). */
+export const RECEIPT_MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
 export type ReceiptMediaType = (typeof RECEIPT_MEDIA_TYPES)[number];
 export const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
 
@@ -41,9 +42,15 @@ export type ReceiptNote =
   | { code: "unsupported_currency"; currency: string; baseCurrency: string }
   | { code: "no_total" };
 
+export const isPdf = (image: ReceiptImage) => image.mediaType === "application/pdf";
+
+const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+
 export function assertReceiptImage(image: ReceiptImage): void {
   if (!(RECEIPT_MEDIA_TYPES as readonly string[]).includes(image.mediaType)) throw validationError("receipt_bad_type");
   if (image.bytes.byteLength === 0 || image.bytes.byteLength > MAX_RECEIPT_BYTES) throw validationError("receipt_too_big");
+  // The browser's type is only a claim: a "PDF" must really be one (it is served back as application/pdf).
+  if (isPdf(image) && !PDF_SIGNATURE.every((b, i) => image.bytes[i] === b)) throw validationError("receipt_bad_type");
 }
 
 /** Receipts are stored under their trip, so a path is only ever attached to that trip's expenses. */

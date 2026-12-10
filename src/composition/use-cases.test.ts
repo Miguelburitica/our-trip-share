@@ -160,6 +160,35 @@ describe("Use cases wired through the composition root", () => {
     expect(kept.ok && kept.value.receiptPath).toMatch(/\.jpg$/);
   });
 
+  it("takes a PDF invoice: read as sent, stored byte for byte, and rejects a fake PDF", async () => {
+    const seen: string[] = [];
+    const reader = {
+      read: async (img: { mediaType: string }) => (
+        seen.push(img.mediaType),
+        { isReceipt: true, total: "1240000", currency: "COP", merchant: "Hotel Casa San Agustín", date: null, category: "alojamiento" }
+      ),
+    };
+    let compressed = 0;
+    const compressor = { forStorage: async () => (compressed++, { bytes: new Uint8Array([9]), mediaType: "image/webp" as const }) };
+    const c = createMemoryContainer({ ids: sequentialIds("id"), reader, compressor });
+    const tripId = await seedCartagena(c);
+    const pdf = { bytes: new TextEncoder().encode("%PDF-1.7\n%…"), mediaType: "application/pdf" as const };
+
+    const scan = await c.ledger.scanReceipt(DEMO_PRINCIPAL, tripId, pdf);
+    if (!scan.ok) throw scan.error;
+    expect(seen).toEqual(["application/pdf"]);
+    expect(compressed).toBe(0);
+    expect(scan.value).toMatchObject({ amount: 1_240_000, title: "Hotel Casa San Agustín", category: "alojamiento" });
+    expect(scan.value.receiptPath).toMatch(/\.pdf$/);
+    const saved = await c.ledger.recordExpense(DEMO_PRINCIPAL, tripId, { currency: "COP", amount: 1_240_000, receiptPaths: [scan.value.receiptPath] });
+    if (!saved.ok) throw saved.error;
+    const url = await c.ledger.receiptUrl(DEMO_PRINCIPAL, tripId, saved.value.expense.id);
+    expect(url.ok && Buffer.from(url.value.split(",")[1], "base64").toString()).toBe("%PDF-1.7\n%…");
+
+    const fake = await c.ledger.uploadReceipt(DEMO_PRINCIPAL, tripId, { bytes: new TextEncoder().encode("<html>"), mediaType: "application/pdf" });
+    expect(!fake.ok && fake.error.code).toBe("validation");
+  });
+
   it("still attaches the photo when the reader fails or isn't configured", async () => {
     const failing = { read: async () => { throw new Error("boom"); } };
     for (const reader of [failing, null]) {

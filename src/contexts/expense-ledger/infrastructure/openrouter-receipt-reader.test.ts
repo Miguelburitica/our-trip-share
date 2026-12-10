@@ -32,6 +32,17 @@ describe("OpenRouter receipt reader", () => {
     expect(body.messages[1].content[1].image_url.url).toBe("data:image/jpeg;base64,/9g=");
   });
 
+  it("sends a PDF as a file part", async () => {
+    let body: { messages: Array<{ content: Array<Record<string, unknown>> }> } | null = null;
+    const reader = new OpenRouterReceiptReader({
+      apiKey: "test-key",
+      fetch: async (_url, init) => ((body = JSON.parse(String(init.body))), reply(JSON.stringify(answer))),
+    });
+    const pdf = { bytes: new TextEncoder().encode("%PDF-"), mediaType: "application/pdf" as const };
+    expect(await reader.read(pdf, { baseCurrency: "COP" })).toMatchObject({ total: "96000" });
+    expect(body!.messages[1].content[1]).toEqual({ type: "file", file: { filename: "factura.pdf", file_data: "data:application/pdf;base64,JVBERi0=" } });
+  });
+
   it("returns null on HTTP errors, network errors and answers that don't fit", async () => {
     const quiet = console.error;
     console.error = () => {};

@@ -45,8 +45,9 @@ interface Presets {
   groups: Group[];
 }
 
-/** Phone photos are 3–12MB: send a 1600px JPEG instead (enough to read, fast on mobile data). */
+/** Phone photos are 3–12MB: send a 1600px JPEG instead (enough to read, fast on mobile data). PDFs go as they are. */
 async function shrinkPhoto(file: File): Promise<File> {
+  if (file.type === "application/pdf") return file;
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
@@ -403,7 +404,7 @@ export function QuickAdd(props: {
         <input
           ref={photoInput}
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           className="sr-only"
           tabIndex={-1}
           aria-hidden="true"

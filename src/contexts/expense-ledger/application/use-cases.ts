@@ -13,6 +13,7 @@ import { SplitGroup } from "../domain/split-group";
 import { suggestSplit } from "../domain/split-suggestion";
 import {
   assertReceiptImage,
+  isPdf,
   assertReceiptPaths,
   prefillFromReading,
   type ReceiptImage,
@@ -527,7 +528,8 @@ export class ExpenseLedgerUseCases {
   private async storeReceipt(tripId: TripId, image: ReceiptImage): Promise<string> {
     let kept = image;
     try {
-      if (this.deps.compressor) kept = await this.deps.compressor.forStorage(image);
+      // PDFs are kept as uploaded: they are already small, and their text must stay intact.
+      if (this.deps.compressor && !isPdf(image)) kept = await this.deps.compressor.forStorage(image);
     } catch (error) {
       console.error("receipt compression failed, storing as uploaded", error);
     }

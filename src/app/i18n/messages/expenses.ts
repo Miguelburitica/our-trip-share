@@ -100,7 +100,7 @@ export const expenses = messages({
       possible_duplicate: "Se parece a otro gasto reciente",
       unusually_large: "Es mucho más alto de lo normal en este viaje",
     },
-    pickPhoto: "Elige una foto",
+    pickPhoto: "Elige una foto o un PDF",
   },
   en: {
     list: {
@@ -200,6 +200,6 @@ export const expenses = messages({
       possible_duplicate: "It looks like another recent expense",
       unusually_large: "It's much higher than usual on this trip",
     },
-    pickPhoto: "Pick a photo",
+    pickPhoto: "Pick a photo or a PDF",
   },
 });
