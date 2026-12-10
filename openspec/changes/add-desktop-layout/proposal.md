@@ -6,7 +6,7 @@ Bounded context: **presentation** only (the trip shell and screen layouts). No d
 
 ## What Changes
 
-- From 1024px wide, the trip screens use a desktop shell: a light 248px side menu (logo, current trip with "Cambiar de viaje", Inicio · Gastos · Cuentas · Viaje · Fotos, the accent "+ Nuevo gasto" button, and the member with "Mis viajes") replaces the floating tab bar. Content runs up to 1120px wide.
+- From 1024px wide, the trip screens use a desktop shell: a light 248px side menu (logo, current trip with "Cambiar de viaje", Inicio · Gastos · Cuentas · Viaje · Fotos, the accent "+ Nuevo gasto" button, and the member with "Mis viajes") replaces the floating tab bar. Content runs up to 1120px wide, centered in the space beside the menu.
 - Inicio: two columns. Balance and "Para ti" on the left; "Lo último", "Ver todos los gastos" and the group's balances per person on the right (balances per person only on desktop).
 - Gastos: the list and the selected expense side by side. `/gastos` shows the list with "Elige un gasto para ver el detalle"; `/gastos/[id]` shows the list with that row highlighted and the detail on the right.
 - Nuevo gasto: a 560px panel on the right over the current screen (intercepted route; a direct load of `/nuevo` shows the panel over an empty backdrop). The amount is typed with the keyboard instead of the on-screen keypad; Enter saves, Esc closes, and a receipt can be dropped on the panel or pasted.
