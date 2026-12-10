@@ -29,6 +29,8 @@ export const home = messages({
     completeIt: "Complétalo",
     andMore: " · y {n} más",
     latest: "Lo último",
+    groupBalances: "Saldos del grupo",
+    seeAllExpenses: "Ver todos los gastos",
     ratePending: "Tasa pendiente",
     notIn: "No estás",
     notice: {
@@ -107,6 +109,8 @@ export const home = messages({
     completeIt: "Fill it in",
     andMore: " · and {n} more",
     latest: "Latest",
+    groupBalances: "Group balances",
+    seeAllExpenses: "See all expenses",
     ratePending: "Rate pending",
     notIn: "Not in it",
     notice: {

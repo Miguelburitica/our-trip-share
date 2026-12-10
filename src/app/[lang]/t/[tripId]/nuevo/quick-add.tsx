@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { parseAmount as parseTyped } from "@/app/ui/money";
 import { useI18n } from "@/app/i18n/client";
@@ -73,6 +74,8 @@ export function QuickAdd(props: {
   /** La vaca, if the trip has one: it can pay (never owes). */
   pot?: { id: string; cash: number } | null;
   presets: Presets;
+  /** Opened over another trip screen (desktop side panel): closing goes back to it. */
+  overlay?: boolean;
 }) {
   const i = useI18n();
   const { t, f, plural, money: fmt, parseAmount, parseRate, rateShort } = i;
@@ -98,6 +101,7 @@ export function QuickAdd(props: {
   const photoInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<null | { kind: "saved"; warnings: string[]; held?: boolean; paidBy?: string } | { kind: "queued" } | { kind: "error"; message: string }>(null);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   const foreign = cur !== props.currency;
   const decimals = decimalsOf(cur);
@@ -291,10 +295,72 @@ export function QuickAdd(props: {
       }
     });
 
+  // On the Mac (≥1024px) the keyboard replaces the keypad: digits and the decimal mark type the
+  // amount, Enter saves, Escape closes, and a pasted receipt is read like a picked one.
+  const close = () => (props.overlay ? router.back() : router.push(`/t/${props.tripId}`));
+  const live = useRef({ press, save, scan, close, cannotSave, decimals });
+  useEffect(() => {
+    live.current = { press, save, scan, close, cannotSave, decimals };
+  });
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1024px)");
+    // Keys go to the panel, not to the link that opened it.
+    if (wide.matches) panel.current?.focus();
+    const typing = (el: EventTarget | null) =>
+      el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+    const onKey = (e: KeyboardEvent) => {
+      if (!wide.matches || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = live.current;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        k.close();
+        return;
+      }
+      if (typing(e.target)) return;
+      if (/^[0-9]$/.test(e.key)) k.press(e.key as (typeof KEYS)[number]);
+      else if ((e.key === "," || e.key === ".") && k.decimals) k.press("000");
+      else if (e.key === "Backspace") k.press("back");
+      else if (e.key === "Enter" && !(e.target instanceof Element && panel.current?.contains(e.target) && e.target.closest("button, a"))) {
+        if (!k.cannotSave) k.save();
+      } else return;
+      e.preventDefault();
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const file = e.clipboardData?.files[0];
+      if (!wide.matches || !file || !/^image\/|^application\/pdf$/.test(file.type)) return;
+      e.preventDefault();
+      void live.current.scan(file);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("paste", onPaste);
+    };
+  }, []);
+  const closeLink = (e: React.MouseEvent) => {
+    if (!props.overlay || !window.matchMedia("(min-width: 1024px)").matches) return;
+    e.preventDefault();
+    router.back();
+  };
+
   return (
-    <main className="fixed inset-0 z-30 mx-auto flex max-w-[480px] flex-col gap-4 overflow-y-auto bg-bg px-5 pt-5 pb-6 *:shrink-0 [@media(max-height:860px)]:gap-2.5 [@media(max-height:860px)]:pt-3 [@media(max-height:860px)]:pb-4">
+    <>
+    <Link href={`/t/${props.tripId}`} onClick={closeLink} aria-hidden="true" tabIndex={-1} className="fixed inset-0 z-30 hidden bg-[rgba(14,31,58,.32)] lg:block" />
+    <main
+      ref={panel}
+      tabIndex={-1}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        e.preventDefault();
+        void scan(file);
+      }}
+      className="fixed inset-0 z-30 mx-auto flex max-w-[480px] lg:inset-y-0 lg:right-0 lg:left-auto lg:mx-0 lg:w-[560px] lg:max-w-none lg:rounded-l-[32px] lg:outline-none lg:px-10 lg:pt-8 flex-col gap-4 overflow-y-auto bg-bg px-5 pt-5 pb-6 *:shrink-0 [@media(max-height:860px)]:gap-2.5 [@media(max-height:860px)]:pt-3 [@media(max-height:860px)]:pb-4">
       <header className="flex min-h-11 items-center justify-between">
-        <Link href={`/t/${props.tripId}`} aria-label={t.common.close} className="flex size-11 items-center justify-center rounded-full bg-tint">
+        <Link href={`/t/${props.tripId}`} onClick={closeLink} aria-label={t.common.close} className="flex size-11 items-center justify-center rounded-full bg-tint">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="M18 6 6 18" />
             <path d="m6 6 12 12" />
@@ -439,7 +505,7 @@ export function QuickAdd(props: {
         {receipt?.note && !amount && <span className="text-[13px] font-medium text-accent-text">{receipt.note}</span>}
       </div>
 
-      <div role="group" aria-label={copy.category} className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
+      <div role="group" aria-label={copy.category} className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
         {CATEGORIES.map((id) => (
           <button
             key={id}
@@ -587,7 +653,7 @@ export function QuickAdd(props: {
         {groupError && <span role="alert" className="text-[13px] font-medium text-accent-text">{groupError}</span>}
       </section>
 
-      <div role="group" aria-label={copy.keypad} className="mt-auto grid grid-cols-3 gap-1.5 [@media(max-height:860px)]:gap-1">
+      <div role="group" aria-label={copy.keypad} className="mt-auto grid grid-cols-3 lg:hidden gap-1.5 [@media(max-height:860px)]:gap-1">
         {KEYS.map((k) => (
           <button key={k} type="button" onClick={() => press(k)} aria-label={k === "back" ? copy.backspace : k === "000" && decimals ? copy.decimal : k} className="flex h-12 items-center justify-center rounded-2xl text-2xl font-medium active:bg-tint [@media(max-height:860px)]:h-10">
             {k === "back" ? (
@@ -606,7 +672,7 @@ export function QuickAdd(props: {
       </div>
 
       {status?.kind === "saved" || status?.kind === "queued" ? (
-        <div role="status" className="flex min-h-14 items-center justify-between gap-2.5 rounded-full bg-ink py-1.5 pr-1.5 pl-5.5 text-bg">
+        <div role="status" className="flex min-h-14 lg:mt-auto items-center justify-between gap-2.5 rounded-full bg-ink py-1.5 pr-1.5 pl-5.5 text-bg">
           <span className="text-[15px] font-medium">{status.kind === "queued"
               ? copy.queued
               : status.held
@@ -623,12 +689,14 @@ export function QuickAdd(props: {
           type="button"
           disabled={cannotSave}
           onClick={save}
-          className={`min-h-14 rounded-full text-[17px] font-semibold [@media(max-height:860px)]:min-h-12 ${cannotSave ? "bg-tint-2 text-muted" : "bg-accent text-white"}`}
+          className={`min-h-14 rounded-full text-[17px] font-semibold lg:mt-auto [@media(max-height:860px)]:min-h-12 ${cannotSave ? "bg-tint-2 text-muted" : "bg-accent text-white"}`}
         >
           {pending ? t.common.saving : t.common.save}
         </button>
       )}
+      <p className="hidden text-center text-[13px] text-muted lg:block">{copy.keyboardHint}</p>
     </main>
+    </>
   );
 }
 

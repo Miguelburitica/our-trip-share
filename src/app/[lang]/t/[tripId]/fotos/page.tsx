@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ui } from "@/app/ui/styles";
 import { getI18n } from "@/app/i18n/server";
 import { loadTrip } from "../data";
 import { AddAlbum, AlbumList } from "./album-list";
@@ -12,8 +13,8 @@ export default async function Fotos({ params }: { params: Promise<{ tripId: stri
   const items = albums.ok ? albums.value.map((a) => ({ ...a, addedByName: a.addedBy === trip.mySeatId ? null : nameOf(a.addedBy) })) : [];
 
   return (
-    <main className="flex flex-col gap-6 px-5 pt-5 pb-36">
-      <header className="flex min-h-11 items-center gap-3">
+    <main className={`flex flex-col gap-6 px-5 pt-5 pb-36 ${ui.desk}`}>
+      <header className="flex min-h-11 items-center gap-3 lg:hidden">
         <Link href={`/t/${tripId}/viaje`} aria-label={copy.backLabel} className="flex size-11 items-center justify-center rounded-full bg-tint">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="m15 18-6-6 6-6" />
@@ -26,6 +27,7 @@ export default async function Fotos({ params }: { params: Promise<{ tripId: stri
       </section>
 
       <AlbumList tripId={tripId} albums={items} />
+      <div className="contents lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
       <AddAlbum tripId={tripId} first={items.length === 0} />
 
       <details className="group rounded-[22px] bg-tint px-4.5 py-4" open={items.length === 0}>
@@ -45,6 +47,7 @@ export default async function Fotos({ params }: { params: Promise<{ tripId: stri
           </div>
         </div>
       </details>
+      </div>
     </main>
   );
 }

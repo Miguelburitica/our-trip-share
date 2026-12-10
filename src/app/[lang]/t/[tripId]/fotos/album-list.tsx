@@ -57,8 +57,8 @@ export function AlbumList({ tripId, albums }: { tripId: string; albums: AlbumIte
 
   if (albums.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-2.5">
-      {error && <p className={ui.error}>{error}</p>}
+    <ul className="flex flex-col gap-2.5 lg:grid lg:grid-cols-3 lg:gap-4">
+      {error && <p className={`${ui.error} lg:col-span-3`}>{error}</p>}
       {albums.map((a) => (
         <li key={a.id} className="flex flex-col gap-3 rounded-[22px] bg-surface px-4.5 py-4 shadow-card">
           <div className="flex items-center gap-3">

@@ -60,6 +60,9 @@ export const common = messages({
       accounts: "Cuentas",
       trip: "Viaje",
       add: "Nuevo gasto",
+      photos: "Fotos",
+      switchTrip: "Cambiar de viaje",
+      myTrips: "Mis viajes",
     },
     language: {
       label: "Idioma",
@@ -125,6 +128,9 @@ export const common = messages({
       accounts: "Balances",
       trip: "Trip",
       add: "New expense",
+      photos: "Photos",
+      switchTrip: "Switch trip",
+      myTrips: "My trips",
     },
     language: {
       label: "Language",

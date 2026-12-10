@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ui } from "@/app/ui/styles";
+import { ExpenseList } from "../expense-list";
 import { notFound } from "next/navigation";
 import { getI18n } from "@/app/i18n/server";
 import { ExpenseId } from "@/shared-kernel/ids";
@@ -10,8 +12,14 @@ import { RateEditor } from "./rate-editor";
 import { SplitEditor } from "./split-editor";
 
 
-export default async function DetalleGasto({ params }: { params: Promise<{ tripId: string; expenseId: string }> }) {
-  const { tripId: raw, expenseId } = await params;
+export default async function DetalleGasto({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ tripId: string; expenseId: string }>;
+  searchParams: Promise<{ ver?: string }>;
+}) {
+  const [{ tripId: raw, expenseId }, { ver }] = await Promise.all([params, searchParams]);
   const [{ c, principal, tripId, trip, nameOf }, i] = await Promise.all([loadTrip(raw), getI18n()]);
   const { t, f, money } = i;
   const copy = t.expenses.detail;
@@ -35,7 +43,12 @@ export default async function DetalleGasto({ params }: { params: Promise<{ tripI
     : null;
 
   return (
-    <main className="flex flex-col gap-6 px-5 pt-5 pb-36">
+    // On the Mac the list stays on the left with this expense marked.
+    <div className={`${ui.desk} lg:grid lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:items-start lg:gap-8`}>
+    <div className="hidden lg:flex lg:flex-col lg:gap-6">
+      <ExpenseList tripId={raw} ver={ver} selectedId={expenseId} />
+    </div>
+    <main className="flex flex-col gap-6 px-5 pt-5 pb-36 lg:p-0">
       <header className="flex min-h-11 items-center">
         <Link href={`${base}/gastos`} aria-label={copy.backLabel} className="flex size-11 items-center justify-center rounded-full bg-tint">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -161,6 +174,7 @@ export default async function DetalleGasto({ params }: { params: Promise<{ tripI
         </ol>
       </section>
     </main>
+    </div>
   );
 }
 

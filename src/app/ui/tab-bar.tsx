@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useI18n } from "@/app/i18n/client";
 
-const icons = {
+export const icons = {
   inicio: <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   gastos: (
     <>
@@ -32,7 +32,7 @@ const icons = {
   ),
 };
 
-function Icon({ children }: { children: React.ReactNode }) {
+export function Icon({ children }: { children: React.ReactNode }) {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {children}
@@ -69,7 +69,7 @@ export function TabBar({ closed = false }: { closed?: boolean }) {
   return (
     <nav
       aria-label={t.common.tabs.label}
-      className="fixed inset-x-0 bottom-[22px] z-20 mx-auto flex h-[68px] w-[calc(100%-32px)] max-w-[448px] items-center justify-around rounded-full bg-ink px-2.5"
+      className="fixed inset-x-0 bottom-[22px] z-20 mx-auto flex h-[68px] lg:hidden w-[calc(100%-32px)] max-w-[448px] items-center justify-around rounded-full bg-ink px-2.5"
     >
       {tabs.slice(0, 2).map(tab)}
       {!closed && (

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ui } from "@/app/ui/styles";
 import { PushToggle } from "@/app/notifications/push-toggle";
 import { DeviceLinkCard } from "@/app/device/device-link-card";
 import { SignOutButton } from "@/app/offline/sign-out-button";
@@ -47,7 +48,7 @@ export default async function Viaje({
     : null;
 
   return (
-    <main className="flex flex-col gap-7 px-5 pt-14 pb-36">
+    <main className={`flex flex-col gap-7 px-5 pt-14 pb-36 ${ui.desk}`}>
       <header className="flex flex-col gap-1 px-1">
         <h1 className="text-3xl font-bold tracking-tight">{trip.name}</h1>
         <p className="text-[15px] text-muted">
@@ -56,8 +57,10 @@ export default async function Viaje({
         </p>
       </header>
 
+      <div className={ui.cols}>
+      <div className={ui.col}>
       {nuevo && canInvite && waiting > 0 && (
-        <section className="flex flex-col gap-1 rounded-[28px] bg-tint px-5 py-5">
+        <section className="flex flex-col gap-1 rounded-[28px] bg-tint px-5 py-5 max-lg:order-1">
           <p className="text-[17px] font-semibold">{copy.ready}</p>
           <p className="text-[15px] text-ink-2">
             {copy.readyBody}
@@ -66,7 +69,7 @@ export default async function Viaje({
       )}
 
       {real && isGuest && (
-        <Link href={`/entrar?next=/t/${trip.id}/viaje`} className="flex items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card">
+        <Link href={`/entrar?next=/t/${trip.id}/viaje`} className="flex items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card max-lg:order-2">
           <span className="flex flex-1 flex-col">
             <span className="text-[15px] font-semibold">{copy.saveAccess}</span>
             <span className="text-[13px] text-muted">{copy.saveAccessBody}</span>
@@ -75,11 +78,13 @@ export default async function Viaje({
         </Link>
       )}
 
-      {real && requests.length > 0 && <ClaimRequests tripId={trip.id} requests={requests} />}
+      {real && requests.length > 0 && (
+        <div className="flex flex-col empty:hidden max-lg:order-3">
+          <ClaimRequests tripId={trip.id} requests={requests} />
+        </div>
+      )}
 
-      {real && <JoinLinkCard tripId={trip.id} tripName={trip.name} url={joinUrl} qrSvg={qrSvg} canManage={canInvite} />}
-
-      <section aria-label={copy.people} className="flex flex-col gap-2.5">
+      <section aria-label={copy.people} className="flex flex-col gap-2.5 max-lg:order-5">
         <h2 className="px-1 text-[15px] font-semibold">{f(copy.peopleCount, { n: trip.seats.filter((s) => !s.awaitingApproval).length })}</h2>
         <ul className="rounded-3xl bg-surface px-4.5 py-1 shadow-card">
           {trip.seats.filter((s) => !s.awaitingApproval).map((s) => (
@@ -111,15 +116,39 @@ export default async function Viaje({
         {trip.status !== "closed" && <AddPerson tripId={trip.id} />}
       </section>
 
-      {!hasHandles && <HandlesForm tripId={trip.id} initial={handles} />}
+      {!hasHandles && (
+        <div className="flex flex-col empty:hidden max-lg:order-6">
+          <HandlesForm tripId={trip.id} initial={handles} />
+        </div>
+      )}
 
-      <details id="mas" className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card [&::-webkit-details-marker]:hidden">
+      {real && (
+        <nav className="flex flex-col items-center gap-4 pt-2 max-lg:order-8 lg:items-start lg:px-1">
+          <Link href="/viajes" className="text-[15px] font-semibold text-accent-text">
+            {copy.myTrips}
+          </Link>
+          {!isGuest && (
+            <SignOutButton />
+          )}
+        </nav>
+      )}
+      </div>
+
+      <div className={ui.col}>
+      {real && (
+        <div className="flex flex-col empty:hidden max-lg:order-4">
+          <JoinLinkCard tripId={trip.id} tripName={trip.name} url={joinUrl} qrSvg={qrSvg} canManage={canInvite} />
+        </div>
+      )}
+
+      {/* On the Mac "Más…" stays open (OpenOnHash opens it there) and its summary is just a heading. */}
+      <details id="mas" className="group max-lg:order-7">
+        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-[22px] bg-surface p-4.5 shadow-card [&::-webkit-details-marker]:hidden lg:pointer-events-none lg:bg-transparent lg:px-1 lg:py-0 lg:shadow-none">
           <span className="flex flex-1 flex-col">
             <span className="text-[15px] font-semibold">{copy.more.title}</span>
             <span className="text-[13px] text-muted">{hasHandles ? copy.more.hintWithPay : copy.more.hint}</span>
           </span>
-          <span aria-hidden className="text-[20px] text-muted transition-transform group-open:rotate-90">›</span>
+          <span aria-hidden className="text-[20px] text-muted transition-transform group-open:rotate-90 lg:hidden">›</span>
         </summary>
         <div className="flex flex-col gap-7 pt-5">
           {hasHandles && <HandlesForm tripId={trip.id} initial={handles} />}
@@ -164,18 +193,9 @@ export default async function Viaje({
           )}
         </div>
       </details>
-      <OpenOnHash detailsId="mas" />
-
-      {real && (
-        <nav className="flex flex-col items-center gap-4 pt-2">
-          <Link href="/viajes" className="text-[15px] font-semibold text-accent-text">
-            {copy.myTrips}
-          </Link>
-          {!isGuest && (
-            <SignOutButton />
-          )}
-        </nav>
-      )}
+      <OpenOnHash detailsId="mas" openWhenWide />
+      </div>
+      </div>
     </main>
   );
 }

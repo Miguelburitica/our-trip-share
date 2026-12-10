@@ -17,6 +17,7 @@ export const expenses = messages({
       noAmount: "Sin monto",
       ratePending: "Tasa pendiente",
       notIn: "No estás",
+      pick: "Elige un gasto para ver el detalle.",
     },
     detail: {
       backLabel: "Volver a Gastos",
@@ -117,6 +118,7 @@ export const expenses = messages({
       noAmount: "No amount",
       ratePending: "Rate pending",
       notIn: "Not in it",
+      pick: "Pick an expense to see its detail.",
     },
     detail: {
       backLabel: "Back to Expenses",

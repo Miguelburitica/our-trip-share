@@ -9,6 +9,8 @@ import { HeldChanges } from "../held-changes";
 import { heldItems } from "../held";
 import { requestOrigin } from "@/app/ui/origin";
 import { TransferRow } from "./transfer-sheet";
+import { BalanceBars } from "../balance-bars";
+import { ui } from "@/app/ui/styles";
 
 const MODES = ["simplified", "hub", "direct"] as const;
 
@@ -35,7 +37,6 @@ export default async function Cuentas({
   ]);
   const myHandles = mine.ok ? mine.value : [];
   const handlesOf = (seatId: string) => (toPay.ok ? (toPay.value.find((h) => h.seatId === seatId)?.handles ?? null) : null);
-  const max = Math.max(1, ...b.balances.map((x) => Math.abs(x.balance)));
   const names: Record<string, string> = Object.fromEntries(trip.seats.map((s) => [s.id, s.displayName]));
   if (b.pot) names[b.pot.seatId] = t.common.pot;
   const potIHold = b.pot && b.pot.holderSeatId === b.mySeatId ? b.pot.seatId : null;
@@ -75,7 +76,7 @@ export default async function Cuentas({
   const openKey = b.plan.find((x) => (x.from === b.mySeatId && x.to === abrir) || (x.to === b.mySeatId && x.from === abrir));
 
   return (
-    <main className="flex flex-col gap-6 px-5 pt-14 pb-36">
+    <main className={`flex flex-col gap-6 px-5 pt-14 pb-36 ${ui.desk}`}>
       <header className="flex flex-col gap-1.5 px-1">
         <h1 className="text-3xl font-bold tracking-tight">{copy.title}</h1>
         <p className="text-[15px] text-muted">
@@ -87,8 +88,10 @@ export default async function Cuentas({
         </p>
       </header>
 
+      <div className={ui.cols}>
+      <div className={ui.col}>
       {!active && (
-        <section aria-label={copy.tripState} className="flex flex-col gap-1 rounded-[28px] bg-tint px-5 py-4.5">
+        <section aria-label={copy.tripState} className="flex flex-col gap-1 rounded-[28px] bg-tint px-5 py-4.5 max-lg:order-1">
           <p className="text-[15px] font-semibold">
             {closed ? copy.closedTitle : copy.settlingTitle}
             {b.frozenAt && <span className="font-normal text-muted">{f(copy.frozenSince, { day: i.shortDay(b.frozenAt) })}</span>}
@@ -102,7 +105,7 @@ export default async function Cuentas({
       )}
 
       {active && (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2.5 max-lg:order-2">
           <nav aria-label={copy.howToSettle} className="grid grid-cols-3 gap-1 rounded-full bg-tint p-1">
             {MODES.map((m) => (
               <Link
@@ -122,7 +125,7 @@ export default async function Cuentas({
         </div>
       )}
 
-      <section aria-label={copy.plan} className="flex flex-col gap-2.5">
+      <section aria-label={copy.plan} className="flex flex-col gap-2.5 max-lg:order-3">
         <h2 className="px-1 text-sm font-semibold text-muted">
           {plural(copy.transfers, b.plan.length)}
           {closed && b.plan.length > 0 && copy.notDone}
@@ -149,7 +152,7 @@ export default async function Cuentas({
       </section>
 
       {looseRows.length > 0 && (
-        <section aria-label={copy.toConfirm} className="flex flex-col gap-2.5">
+        <section aria-label={copy.toConfirm} className="flex flex-col gap-2.5 max-lg:order-4">
           <h2 className="px-1 text-sm font-semibold text-muted">{copy.toConfirm}</h2>
           <ul className="rounded-3xl bg-surface px-4.5 py-1 shadow-card">
             {looseRows.map((x) => (
@@ -170,43 +173,12 @@ export default async function Cuentas({
         </section>
       )}
 
-      {b.pot && (
-        <PotSection
-          tripId={tripId}
-          currency={b.baseCurrency}
-          pot={b.pot}
-          mySeatId={b.mySeatId}
-          names={names}
-          people={trip.seats.filter((s) => s.status === "active" && !s.awaitingApproval).map((s) => ({ id: s.id as string, name: s.displayName }))}
-          readOnly={closed}
-        />
-      )}
-
-      <section aria-label={copy.perPerson} className="flex flex-col gap-3 px-1">
-        <h2 className="text-sm font-semibold text-muted">{copy.perPerson}</h2>
-        {[...b.balances]
-          .sort((x, y) => y.balance - x.balance)
-          .map((x) => (
-            <div key={x.seatId} className="grid grid-cols-[64px_1fr_104px] items-center gap-2.5 text-sm">
-              <span className="font-medium">{nameOf(x.seatId)}</span>
-              <span className="relative h-2 overflow-hidden rounded-full bg-tint">
-                <span
-                  className={`absolute inset-y-0 left-0 rounded-full ${x.balance >= 0 ? "bg-ink" : "bg-accent"}`}
-                  style={{ width: `${Math.max(3, Math.round((Math.abs(x.balance) / max) * 100))}%` }}
-                />
-              </span>
-              <span className={`tabular text-right font-semibold ${x.balance < 0 ? "text-accent-text" : ""}`}>
-                {x.balance > 0 ? "+" : ""}
-                {money(x.balance, b.baseCurrency)}
-              </span>
-            </div>
-          ))}
-      </section>
-
-      <HeldChanges tripId={tripId} items={heldList} canDecide={canManage} />
+      <div className="flex flex-col empty:hidden max-lg:order-7">
+        <HeldChanges tripId={tripId} items={heldList} canDecide={canManage} />
+      </div>
 
       {canManage && questions.length > 0 && (
-        <section aria-label={copy.questions} className="flex flex-col gap-2.5">
+        <section aria-label={copy.questions} className="flex flex-col gap-2.5 max-lg:order-8">
           <h2 className="px-1 text-[15px] font-semibold">{copy.questionsTitle}</h2>
           <ul className="flex flex-col gap-2">
             {questions.map((q) => (
@@ -220,10 +192,8 @@ export default async function Cuentas({
         </section>
       )}
 
-      <SummaryCard tripId={tripId} tripName={trip.name} url={summaryUrl} canManage={canManage} />
-
       {canManage && active && (
-        <section aria-label={copy.settleLabel} className="flex flex-col gap-3 pt-2">
+        <section aria-label={copy.settleLabel} className="flex flex-col gap-3 pt-2 max-lg:order-10">
           <div className="flex flex-col gap-1 px-1">
             <h2 className="text-[15px] font-semibold">{copy.backHome}</h2>
             <p className="text-sm text-muted">{copy.backHomeBody}</p>
@@ -233,7 +203,7 @@ export default async function Cuentas({
       )}
 
       {canManage && b.phase === "settling" && (
-        <section aria-label={copy.closeLabel} className="flex flex-col gap-3 pt-2">
+        <section aria-label={copy.closeLabel} className="flex flex-col gap-3 pt-2 max-lg:order-11">
           <div className="flex flex-col gap-1 px-1">
             <h2 className="text-[15px] font-semibold">{copy.closeTitle}</h2>
             <p className="text-sm text-muted">
@@ -247,10 +217,36 @@ export default async function Cuentas({
       )}
 
       {closed && me?.role === "owner" && (
-        <section aria-label={copy.reopenLabel} className="pt-2">
+        <section aria-label={copy.reopenLabel} className="pt-2 max-lg:order-12">
           <ReopenTrip tripId={tripId} />
         </section>
       )}
+      </div>
+      <div className={ui.col}>
+      <section aria-label={copy.perPerson} className="flex flex-col gap-3 px-1 max-lg:order-6">
+        <h2 className="text-sm font-semibold text-muted">{copy.perPerson}</h2>
+        <BalanceBars rows={b.balances.map((x) => ({ id: x.seatId, name: nameOf(x.seatId), balance: x.balance, amount: money(x.balance, b.baseCurrency) }))} />
+      </section>
+
+      {b.pot && (
+        <div className="flex flex-col max-lg:order-5">
+        <PotSection
+          tripId={tripId}
+          currency={b.baseCurrency}
+          pot={b.pot}
+          mySeatId={b.mySeatId}
+          names={names}
+          people={trip.seats.filter((s) => s.status === "active" && !s.awaitingApproval).map((s) => ({ id: s.id as string, name: s.displayName }))}
+          readOnly={closed}
+        />
+        </div>
+      )}
+
+      <div className="flex flex-col empty:hidden max-lg:order-9">
+        <SummaryCard tripId={tripId} tripName={trip.name} url={summaryUrl} canManage={canManage} />
+      </div>
+      </div>
+      </div>
     </main>
   );
 }

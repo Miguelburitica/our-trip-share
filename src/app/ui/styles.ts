@@ -1,5 +1,10 @@
-/** Tonal form primitives (docs/DESIGN.md), shared by the screens outside a trip. */
+/** Tonal form primitives (docs/DESIGN.md), shared by the screens; `desk`, `cols`, `col` lay out trip screens on the Mac. */
 export const ui = {
+  /** A trip screen's `<main>` on the Mac: up to 1120px of content beside the side menu. */
+  desk: "lg:max-w-[1232px] lg:px-14 lg:pt-12 lg:pb-16",
+  /** Two columns on the Mac; on the phone the wrapper disappears and its children stack as before. */
+  cols: "contents lg:grid lg:grid-cols-2 lg:items-start lg:gap-8",
+  col: "contents lg:flex lg:min-w-0 lg:flex-col lg:gap-8",
   page: "mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-14 pb-10",
   label: "px-1 text-[15px] font-semibold",
   hint: "px-1 text-[13px] text-muted",

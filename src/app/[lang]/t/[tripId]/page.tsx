@@ -9,6 +9,8 @@ import { dismissNoticeAction } from "./actions";
 import { loadTrip } from "./data";
 import { ShareDay } from "./resumen-del-dia/share-day";
 import { ReviewCard } from "./review-card";
+import { BalanceBars } from "./balance-bars";
+import { ui } from "@/app/ui/styles";
 
 export default async function Inicio({ params }: { params: Promise<{ tripId: string }> }) {
   const { tripId: raw } = await params;
@@ -48,7 +50,7 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
     .map((e) => ({ id: e.id as string, title: i.expenseTitle(e), share: e.type === "money_received" ? -e.myShare! : e.myShare! }));
 
   return (
-    <main className="flex flex-col gap-8 px-5 pt-14 pb-36">
+    <main className={`flex flex-col gap-8 px-5 pt-14 pb-36 ${ui.desk}`}>
       <header className="px-1">
         <h1 className="text-[22px] font-bold tracking-tight">{trip.name}</h1>
         <p className="text-sm text-muted">
@@ -58,6 +60,8 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
         </p>
       </header>
 
+      <div className={ui.cols}>
+      <div className={ui.col}>
       <Suspense fallback={null}>
         <PendingExpenses />
       </Suspense>
@@ -178,6 +182,9 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
         </section>
       )}
 
+      </div>
+
+      <div className={ui.col}>
       {latest.length > 0 && (
         <section aria-label={copy.latest} className="flex flex-col gap-3">
           <div className="flex items-center justify-between px-1">
@@ -201,8 +208,20 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
               </div>
             ))}
           </div>
+          <Link href={`${base}/gastos`} className="hidden px-1 text-[15px] font-semibold lg:block">
+            {copy.seeAllExpenses}
+          </Link>
         </section>
       )}
+
+      <section aria-label={copy.groupBalances} className="hidden flex-col gap-3 lg:flex">
+        <h2 className="px-1 text-[15px] font-semibold">{copy.groupBalances}</h2>
+        <div className="flex flex-col gap-3.5 rounded-[22px] bg-surface px-5 py-5 shadow-card">
+          <BalanceBars rows={b.balances.map((x) => ({ id: x.seatId, name: nameOf(x.seatId), balance: x.balance, amount: money(x.balance, b.baseCurrency) }))} />
+        </div>
+      </section>
+      </div>
+      </div>
     </main>
   );
 }
