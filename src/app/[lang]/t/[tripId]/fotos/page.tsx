@@ -1,12 +1,19 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { ui } from "@/app/ui/styles";
 import { getI18n } from "@/app/i18n/server";
 import { loadTrip } from "../data";
+import { SCREEN_LIFE } from "../screen-life";
 import { AddAlbum, AlbumList } from "./album-list";
 
 /** Fotos: shared albums of the trip, on whatever service the group uses. */
 export default async function Fotos({ params }: { params: Promise<{ tripId: string }> }) {
-  const { tripId: raw } = await params;
+  return <FotosScreen tripId={(await params).tripId} />;
+}
+
+async function FotosScreen({ tripId: raw }: { tripId: string }) {
+  "use cache: private";
+  cacheLife(SCREEN_LIFE);
   const [{ c, principal, tripId, trip, nameOf }, { t }] = await Promise.all([loadTrip(raw), getI18n()]);
   const copy = t.photos;
   const albums = await c.photos.listAlbums(principal, tripId);

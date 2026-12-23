@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { ui } from "@/app/ui/styles";
 import { PushToggle } from "@/app/notifications/push-toggle";
 import { DeviceLinkCard } from "@/app/device/device-link-card";
@@ -9,6 +10,7 @@ import { backend } from "@/composition/server";
 import { getI18n } from "@/app/i18n/server";
 import { LanguageSelect } from "@/app/i18n/language-select";
 import { loadTrip } from "../data";
+import { SCREEN_LIFE } from "../screen-life";
 import { AddPerson } from "./add-person";
 import { ClaimRequests } from "./claim-requests";
 import { HandlesForm } from "./handles-form";
@@ -24,8 +26,13 @@ export default async function Viaje({
   params: Promise<{ tripId: string }>;
   searchParams: Promise<{ nuevo?: string }>;
 }) {
-  const { tripId: raw } = await params;
-  const { nuevo } = await searchParams;
+  const [{ tripId }, { nuevo }] = await Promise.all([params, searchParams]);
+  return <ViajeScreen tripId={tripId} nuevo={nuevo} />;
+}
+
+async function ViajeScreen({ tripId: raw, nuevo }: { tripId: string; nuevo?: string }) {
+  "use cache: private";
+  cacheLife(SCREEN_LIFE);
   const [{ c, principal, trip, isGuest }, i] = await Promise.all([loadTrip(raw), getI18n()]);
   const { t, f, plural } = i;
   const copy = t.settings;

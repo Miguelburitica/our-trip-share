@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { getI18n } from "@/app/i18n/server";
 import { loadTrip } from "../data";
+import { SCREEN_LIFE } from "../screen-life";
 import { QuickAdd } from "./quick-add";
 
 /**
@@ -8,6 +10,8 @@ import { QuickAdd } from "./quick-add";
  * it on the Mac goes back to that screen.
  */
 export async function NuevoGastoView({ tripId: raw, overlay = false }: { tripId: string; overlay?: boolean }) {
+  "use cache: private";
+  cacheLife(SCREEN_LIFE);
   const [{ c, principal, tripId, trip }, { t }] = await Promise.all([loadTrip(raw), getI18n()]);
   const copy = t.add;
   if (trip.status === "closed") {

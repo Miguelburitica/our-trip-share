@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { PendingExpenses } from "@/app/offline/pending-list";
 import { dayKey } from "@/app/ui/money";
 import { getI18n } from "@/app/i18n/server";
@@ -7,6 +8,7 @@ import type { I18n } from "@/app/i18n/i18n";
 import type { NoticeDTO } from "@/contexts/settlement/application/use-cases";
 import { dismissNoticeAction } from "./actions";
 import { loadTrip } from "./data";
+import { SCREEN_LIFE } from "./screen-life";
 import { ShareDay } from "./resumen-del-dia/share-day";
 import { ReviewCard } from "./review-card";
 import { BalanceBars } from "./balance-bars";
@@ -17,7 +19,12 @@ import { SpendingCard } from "./spending-card";
 import { RowAmount } from "./row-amount";
 
 export default async function Inicio({ params }: { params: Promise<{ tripId: string }> }) {
-  const { tripId: raw } = await params;
+  return <InicioScreen tripId={(await params).tripId} />;
+}
+
+async function InicioScreen({ tripId: raw }: { tripId: string }) {
+  "use cache: private";
+  cacheLife(SCREEN_LIFE);
   const [{ c, principal, tripId, trip, nameOf }, i] = await Promise.all([loadTrip(raw), getI18n()]);
   const { t, f, plural, money } = i;
   const copy = t.home;

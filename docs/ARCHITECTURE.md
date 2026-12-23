@@ -62,6 +62,8 @@ openspec/          specs (source of truth for behavior) and changes (proposals, 
 12. **In-memory adapters are first-class.** Domain and application tests run with no database. Local dev can run without Docker (`DATA_BACKEND=memory`).
 13. **The domain never words things.** Errors carry a stable key (`DomainError.key`, details for numbers); screens translate them. Notifications are the exception that proves it: their domain owns both languages because each phone gets its notice in its own (`push_subscriptions.locale`).
 
+14. **Trip screens live in the browser's memory.** Each screen under `/t/[tripId]` is a `'use cache: private'` component (never stored on the server) and the tabs load ahead with their data, so moving between them is instant. `KeepFresh` compares `tripVersion()`, a hash of what the screens show this person, and refreshes only when it moved. Consequences: a write must call `revalidatePath`, a screen that shows new data must add it to `tripVersion()`, and code inside a screen reads the session with `sessionPrincipal()`, not `currentPrincipal()`. See `openspec/changes/add-instant-navigation`.
+
 ## Testing
 - **Domain:** Vitest unit tests, fast and exhaustive on money rules.
 - **Application:** Vitest with in-memory adapters.

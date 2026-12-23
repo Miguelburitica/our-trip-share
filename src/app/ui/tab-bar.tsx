@@ -57,6 +57,7 @@ export function TabBar({ closed = false }: { closed?: boolean }) {
     <Link
       key={t.href}
       href={t.href}
+      prefetch
       aria-label={t.label}
       aria-current={isActive(t.href) ? "page" : undefined}
       className={`flex size-12 items-center justify-center rounded-full ${
@@ -76,6 +77,7 @@ export function TabBar({ closed = false }: { closed?: boolean }) {
       {!closed && (
         <Link
           href={`${base}/nuevo`}
+          prefetch
           onClick={openKeyboardEarly}
           aria-label={t.common.tabs.add}
           className="flex size-[52px] items-center justify-center rounded-full bg-accent text-white"
