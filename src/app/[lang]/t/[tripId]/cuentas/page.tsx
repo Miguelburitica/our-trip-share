@@ -106,13 +106,13 @@ export default async function Cuentas({
 
       {active && (
         <div className="flex flex-col gap-2.5 max-lg:order-2">
-          <nav aria-label={copy.howToSettle} className="grid grid-cols-3 gap-1 rounded-full bg-tint p-1">
+          <nav aria-label={copy.howToSettle} className="flex flex-wrap gap-1 rounded-[25px] bg-tint p-1">
             {MODES.map((m) => (
               <Link
                 key={m}
                 href={`/t/${tripId}/cuentas?modo=${m}`}
                 aria-current={m === mode ? "page" : undefined}
-                className={`flex min-h-[42px] items-center justify-center rounded-full text-[13px] font-semibold ${m === mode ? "bg-surface shadow-card" : "text-muted"}`}
+                className={`flex min-h-[42px] flex-1 items-center justify-center rounded-full px-2.5 text-center text-[13px] whitespace-nowrap font-semibold ${m === mode ? "bg-surface shadow-card" : "text-muted"}`}
               >
                 {copy.modes[m]}
               </Link>

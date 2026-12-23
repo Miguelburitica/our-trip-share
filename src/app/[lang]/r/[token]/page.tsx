@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getI18n } from "@/app/i18n/server";
 import { ui } from "@/app/ui/styles";
+import { BigAmount } from "@/app/ui/big-amount";
 import { getContainer } from "@/composition/server";
 
 /** Depends on the token, so it blocks on purpose. */
@@ -49,7 +50,7 @@ export default async function Resumen({ params }: { params: Promise<{ token: str
 
       <section aria-label={copy.total} className="flex flex-col gap-1.5 rounded-[28px] bg-tint px-6 py-6">
         <span className="text-[15px] font-medium text-muted">{copy.spent}</span>
-        <span className="tabular text-5xl leading-none font-bold tracking-tight">{money(s.total, cur)}</span>
+        <BigAmount>{money(s.total, cur)}</BigAmount>
         {s.pot && (
           <span className="pt-1 text-sm text-ink-2">
             {f(copy.pot, { amount: money(s.pot.cash, cur), name: who(s.pot.holderSeatId) })}
@@ -75,14 +76,14 @@ export default async function Resumen({ params }: { params: Promise<{ token: str
 
       <section aria-label={copy.perPerson} className="flex flex-col gap-2.5">
         <h2 className="px-1 text-[15px] font-semibold">{copy.perPerson}</h2>
-        <div className="overflow-hidden rounded-3xl bg-surface shadow-card">
+        <div className="overflow-x-auto rounded-3xl bg-surface shadow-card">
           <table className="w-full text-[14px]">
             <thead>
               <tr className="text-left text-[12px] text-muted">
                 <th className="py-2.5 pl-4.5 font-semibold">{copy.person}</th>
-                <th className="py-2.5 text-right font-semibold">{copy.paid}</th>
-                <th className="py-2.5 text-right font-semibold">{copy.share}</th>
-                <th className="py-2.5 pr-4.5 text-right font-semibold">{copy.balance}</th>
+                <th className="py-2.5 pl-3 text-right font-semibold">{copy.paid}</th>
+                <th className="py-2.5 pl-3 text-right font-semibold">{copy.share}</th>
+                <th className="py-2.5 pr-4.5 pl-3 text-right font-semibold">{copy.balance}</th>
               </tr>
             </thead>
             <tbody>
@@ -91,9 +92,9 @@ export default async function Resumen({ params }: { params: Promise<{ token: str
                 .map((p) => (
                   <tr key={p.seatId} className="border-t border-tint">
                     <td className="py-3 pl-4.5 font-semibold">{who(p.seatId)}</td>
-                    <td className="tabular py-3 text-right">{money(p.paid, cur)}</td>
-                    <td className="tabular py-3 text-right">{money(p.consumed, cur)}</td>
-                    <td className={`tabular py-3 pr-4.5 text-right font-semibold ${p.balance < 0 ? "text-accent-text" : ""}`}>
+                    <td className="tabular py-3 pl-3 text-right">{money(p.paid, cur)}</td>
+                    <td className="tabular py-3 pl-3 text-right">{money(p.consumed, cur)}</td>
+                    <td className={`tabular py-3 pr-4.5 pl-3 text-right font-semibold ${p.balance < 0 ? "text-accent-text" : ""}`}>
                       {p.balance > 0 ? "+" : ""}
                       {money(p.balance, cur)}
                     </td>

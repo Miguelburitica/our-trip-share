@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useI18n } from "@/app/i18n/client";
+import { BigAmount } from "@/app/ui/big-amount";
 import { recordSettlementAction } from "./actions";
 
 const METHODS = ["cash", "nequi", "breb", "daviplata", "bank"] as const;
@@ -50,9 +51,9 @@ export function PotSection(props: {
           <span className="text-[15px] font-semibold">{copy.title}</span>
           <span className="text-[13px] text-muted">{iHold ? copy.youHold : f(copy.holds, { name: holder })}</span>
         </div>
-        <span className={`tabular text-[34px] leading-none font-bold tracking-tight ${props.pot.cash < 0 ? "text-accent-text" : ""}`}>
+        <BigAmount rem={2.125} className={props.pot.cash < 0 ? "text-accent-text" : ""}>
           {money(props.pot.cash, props.currency)}
-        </span>
+        </BigAmount>
         {props.pot.cash < 0 && (
           <span className="-mt-1 text-[13px] text-accent-text">
             {iHold ? copy.overspentYou : f(copy.overspent, { name: holder })}
@@ -61,7 +62,7 @@ export function PotSection(props: {
         {props.pot.contributions.length > 0 ? (
           <ul className="flex flex-col gap-1 text-[14px]">
             {props.pot.contributions.map((c) => (
-              <li key={c.seatId} className="flex justify-between">
+              <li key={c.seatId} className="flex flex-wrap justify-between gap-x-3">
                 <span className="text-ink-2">{f(copy.put, { name: name(c.seatId) })}</span>
                 <span className="tabular font-semibold">{money(c.amount, props.currency)}</span>
               </li>

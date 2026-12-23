@@ -72,6 +72,41 @@ export function amountInput(units: number, currency: string, locale: Locale = DE
   return (units / 10 ** exp).toFixed(exp);
 }
 
+/** Digits an amount field accepts. */
+const MAX_DIGITS = 10;
+
+/**
+ * What's in a live amount field after each keystroke → the digits typed, with "," before the cents
+ * whatever the language ("1234,5"); `parseAmount(typed, currency)` reads it back.
+ * `caret` is where the person just typed: a "." or "," right before it is the decimal mark, since
+ * phone keyboards only offer one of the two. Without it (pasted or filled in), a mark followed by
+ * one or two final digits starts the cents and the rest group thousands.
+ */
+export function typedAmount(text: string, currency: string, locale: Locale = DEFAULT_LOCALE, caret: number | null = null): string {
+  const exp = exponentOf(currency);
+  let t = text;
+  if (caret === null) {
+    const cents = /^(.*\d)[.,](\d{1,2})\s*$/.exec(t);
+    t = cents ? `${cents[1].replace(/\D/g, "")},${cents[2]}` : t.replace(/\D/g, "");
+  } else {
+    const typedMark = caret > 0 && /[.,]/.test(t[caret - 1]);
+    if (typedMark) t = `${t.slice(0, caret - 1)}|${t.slice(caret)}`;
+    t = t.replaceAll(locale === "en" ? "." : ",", "|").replace(/[^\d|]/g, "").replace("|", ",").replaceAll("|", "");
+  }
+  const [w, fraction] = t.split(",");
+  if (exp === 0) return (caret === null ? w : t.replace(",", "")).replace(/^0+/, "").slice(0, MAX_DIGITS);
+  const whole = w.replace(/^0+(?=\d)/, "").slice(0, MAX_DIGITS - exp);
+  return fraction === undefined ? whole : `${whole || "0"},${fraction.slice(0, exp)}`;
+}
+
+/** "1234,5" (from `typedAmount`) → what the field shows: "1.234,5" / "1,234.5". */
+export function showTyped(typed: string, locale: Locale = DEFAULT_LOCALE): string {
+  if (!typed) return "";
+  const [whole, fraction] = typed.split(",");
+  const [group, decimal] = locale === "en" ? [",", "."] : [".", ","];
+  return whole.replace(/\B(?=(\d{3})+$)/g, group) + (fraction === undefined ? "" : decimal + fraction);
+}
+
 /** For pasting into a bank or wallet app: no thousands separators ("641000", "12.50"). */
 export function plainAmount(units: number, currency: string): string {
   const exp = exponentOf(currency);

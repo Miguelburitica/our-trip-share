@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountInput, dayLabel, fmt, parseAmount, parseRate, rateInput, rateShort } from "./money";
+import { amountInput, dayLabel, fmt, parseAmount, parseRate, rateInput, rateShort, showTyped, typedAmount } from "./money";
 
 describe("money on screen", () => {
   it("shows pesos the Colombian way in Spanish and the US way in English", () => {
@@ -40,6 +40,52 @@ describe("amount fields", () => {
     expect(parseAmount("12.5", "USD", "en")).toBe(1250);
     expect(parseAmount("12,50", "USD", "en")).toBe(1250);
     expect(parseAmount("1,2,3", "USD", "en")).toBeNull();
+  });
+});
+
+describe("the live amount field", () => {
+  /** Types one key at a time at the end of the field, as a person would. */
+  const type = (keys: string, currency: string, locale: "es" | "en" = "es") => {
+    let typed = "";
+    for (const k of keys) {
+      const text = showTyped(typed, locale) + k;
+      typed = typedAmount(text, currency, locale, text.length);
+    }
+    return [typed, showTyped(typed, locale)];
+  };
+
+  it("groups pesos while typing and ignores marks and leading zeros", () => {
+    expect(type("184000", "COP")).toEqual(["184000", "184.000"]);
+    expect(type("184000", "COP", "en")).toEqual(["184000", "184,000"]);
+    expect(type("0", "COP")).toEqual(["", ""]);
+    expect(type("0,50", "COP")).toEqual(["50", "50"]);
+  });
+
+  it("takes either mark as the decimal, whichever the keyboard has", () => {
+    expect(type("1250,5", "USD")).toEqual(["1250,5", "1.250,5"]);
+    expect(type("1250.5", "USD")).toEqual(["1250,5", "1.250,5"]);
+    expect(type("1250,5", "USD", "en")).toEqual(["1250,5", "1,250.5"]);
+    expect(type(".5", "USD")).toEqual(["0,5", "0,5"]);
+    expect(type("12,999", "USD")).toEqual(["12,99", "12,99"]);
+    expect(type("1,2,3", "USD")).toEqual(["1,23", "1,23"]);
+  });
+
+  it("keeps thousands separators apart from the decimal when deleting", () => {
+    expect(typedAmount("1.23", "COP", "es", 4)).toBe("123");
+    expect(typedAmount("1.23", "USD", "es", 4)).toBe("123");
+  });
+
+  it("reads pasted amounts with or without cents", () => {
+    expect(typedAmount("$ 184.000", "COP")).toBe("184000");
+    expect(typedAmount("184.000,00", "COP")).toBe("184000");
+    expect(typedAmount("1,250.50", "USD")).toBe("1250,50");
+    expect(typedAmount("1250", "USD")).toBe("1250");
+  });
+
+  it("stops at ten digits and reads back as units", () => {
+    expect(type("123456789012", "COP")[0]).toBe("1234567890");
+    expect(parseAmount("1250,5", "USD")).toBe(125_050);
+    expect(parseAmount("0,", "USD")).toBe(0);
   });
 });
 

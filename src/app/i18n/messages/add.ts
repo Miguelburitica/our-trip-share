@@ -1,6 +1,6 @@
 import { messages } from "../define";
 
-/** Nuevo gasto (quick add): amount pad, currency and rate, receipt photo, who paid, who's in. */
+/** Nuevo gasto (quick add): amount, currency and rate, receipt photo, who paid, who's in. */
 export const add = messages({
   es: {
     closedTitle: "El viaje está cerrado",
@@ -66,10 +66,11 @@ export const add = messages({
     groupPlaceholder: "Nombre, ej. Carro 1",
     groupName: "Nombre del grupo",
     deleteGroupFailed: "No se pudo borrar",
-    keypad: "Teclado",
+    amount: "Monto",
+    custom: "+ Personalizado",
+    customLabel: "Nombre de tu categoría",
+    customPlaceholder: "Ponle nombre, ej. Souvenirs",
     keyboardHint: "Escribe el monto · Enter guarda · Esc cierra · Arrastra o pega la factura",
-    backspace: "Borrar",
-    decimal: "Coma decimal",
     queued: "Guardado en el teléfono · sube con señal",
     waitsAdmin: "Falta que lo apruebe un admin",
     savedPaidBy: "Guardado · pagó {name}",
@@ -142,10 +143,11 @@ export const add = messages({
     groupPlaceholder: "Name, e.g. Car 1",
     groupName: "Group name",
     deleteGroupFailed: "Couldn't delete it",
-    keypad: "Keypad",
+    amount: "Amount",
+    custom: "+ Custom",
+    customLabel: "Your category's name",
+    customPlaceholder: "Name it, e.g. Souvenirs",
     keyboardHint: "Type the amount · Enter saves · Esc closes · Drop or paste the receipt",
-    backspace: "Delete",
-    decimal: "Decimal point",
     queued: "Saved on the phone · uploads when there's signal",
     waitsAdmin: "Waiting for an admin to approve it",
     savedPaidBy: "Saved · {name} paid",

@@ -30,7 +30,7 @@ export function InviteButton({ tripId, seatId, recover = false }: { tripId: stri
               else setError(r.message);
             })
           }
-          className="h-9 rounded-full bg-tint px-4 text-[14px] font-semibold disabled:opacity-50"
+          className="min-h-9 rounded-full bg-tint px-4 text-[14px] font-semibold disabled:opacity-50"
         >
           {pending ? "…" : recover ? copy.resend : copy.invite}
         </button>
@@ -44,7 +44,7 @@ export function InviteButton({ tripId, seatId, recover = false }: { tripId: stri
         href={`https://wa.me/?text=${encodeURIComponent(invite.message)}`}
         target="_blank"
         rel="noreferrer"
-        className="flex h-9 items-center rounded-full bg-ink px-4 text-[14px] font-semibold text-bg"
+        className="flex min-h-9 items-center rounded-full bg-ink px-4 text-[14px] font-semibold text-bg"
       >
         WhatsApp
       </a>
@@ -54,7 +54,7 @@ export function InviteButton({ tripId, seatId, recover = false }: { tripId: stri
           await navigator.clipboard?.writeText(invite.url);
           setCopied(true);
         }}
-        className="h-9 rounded-full bg-tint px-4 text-[14px] font-semibold"
+        className="min-h-9 rounded-full bg-tint px-4 text-[14px] font-semibold"
       >
         {copied ? copy.copied : copy.copy}
       </button>

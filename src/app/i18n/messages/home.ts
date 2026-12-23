@@ -32,7 +32,6 @@ export const home = messages({
     groupBalances: "Saldos del grupo",
     seeAllExpenses: "Ver todos los gastos",
     ratePending: "Tasa pendiente",
-    notIn: "No estás",
     notice: {
       paidAdded: "{by} anotó que pagaste {amount}",
       checkIt: "{what} · Revisa que esté bien",
@@ -112,7 +111,6 @@ export const home = messages({
     groupBalances: "Group balances",
     seeAllExpenses: "See all expenses",
     ratePending: "Rate pending",
-    notIn: "Not in it",
     notice: {
       paidAdded: "{by} noted that you paid {amount}",
       checkIt: "{what} · Check it's right",

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { cobroMessage, whatsappUrl } from "@/app/ui/cobro";
 import { plainAmount } from "@/app/ui/money";
 import { useI18n } from "@/app/i18n/client";
+import { BigAmount } from "@/app/ui/big-amount";
 import { confirmSettlementAction, disputeSettlementAction, recordSettlementAction, type SettleResult } from "./actions";
 
 const METHODS = ["breb", "nequi", "cash", "daviplata", "bank"] as const;
@@ -178,7 +179,7 @@ function SheetBody(props: {
       <span aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-tint-2 lg:hidden" />
       <header className="flex items-center justify-between">
         <h2 className="text-[17px] font-semibold">{f(collecting ? copy.collectFrom : copy.payTo, { name: other })}</h2>
-        <button type="button" onClick={props.close} aria-label={tr.common.close} className="flex size-11 items-center justify-center rounded-full bg-tint">
+        <button type="button" onClick={props.close} aria-label={tr.common.close} className="flex size-11 flex-none items-center justify-center rounded-full bg-tint">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="M18 6 6 18" />
             <path d="m6 6 12 12" />
@@ -187,10 +188,10 @@ function SheetBody(props: {
       </header>
 
       <div className="flex flex-col items-center gap-1">
-        <span className={`tabular text-[44px] leading-tight font-bold tracking-tight ${collecting ? "" : "text-accent-text"}`}>
+        <BigAmount rem={2.75} className={`text-center ${collecting ? "" : "text-accent-text"}`}>
           {money(t.pendingSettlementId ? (t.pendingAmount ?? t.amount) : t.amount, props.currency)}
-        </span>
-        <span className="text-sm text-muted">
+        </BigAmount>
+        <span className="text-center text-sm text-muted">
           {t.pendingSettlementId
             ? collecting
               ? f(copy.pendingFrom, { name: other })

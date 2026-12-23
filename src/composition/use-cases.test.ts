@@ -7,6 +7,7 @@ import { hashTokenService } from "@/contexts/trip-membership/infrastructure/hash
 import { InMemoryTripRepository } from "@/contexts/trip-membership/infrastructure/in-memory-trip-repository";
 import { conflict } from "@/shared-kernel/errors";
 import { FixedRateProvider } from "@/contexts/expense-ledger/infrastructure/fixed-rate-provider";
+import { spendingOf } from "@/contexts/expense-ledger/application/use-cases";
 import { createMemoryContainer } from "./container";
 import { DEMO_PRINCIPAL, seedCartagena } from "./demo-seed";
 
@@ -28,6 +29,30 @@ describe("Use cases wired through the composition root", () => {
     expect(r.value.myBalance).toBe(1_687_000);
     expect(r.value.plan).toHaveLength(5);
     expect(r.value.plan).toContainEqual({ from: seat("Juli"), to: seat("Mateo"), amount: 641_000, pendingSettlementId: null, adjusted: false });
+  });
+
+  it("tells what I paid apart from my share", async () => {
+    const { c, tripId, seat } = await setup();
+    const record = (input: Parameters<typeof c.ledger.recordExpense>[2]) => c.ledger.recordExpense(DEMO_PRINCIPAL, tripId, input);
+    const spending = async () => {
+      const r = await c.ledger.listTripExpenses(DEMO_PRINCIPAL, tripId);
+      if (!r.ok) throw r.error;
+      return { list: r.value, totals: spendingOf(r.value) };
+    };
+    const seeded = await spending();
+    // Mateo paid the 2.400.000 Airbnb and nothing else; his share of the trip is 713.000.
+    expect(seeded.totals).toEqual({ paid: 2_400_000, share: 713_000, trip: 4_332_000, paidPending: 0 });
+    expect(seeded.list.filter((e) => e.paidByMe)).toMatchObject([{ title: "Airbnb Getsemaní", myPaid: 2_400_000, myShare: 400_000 }]);
+
+    // Paid for others: it's mine to have paid, not mine to cover.
+    await record({ currency: "COP", amount: 100_000, category: "otro", title: "Souvenirs", split: { method: "equal", participants: [seat("Ana"), seat("Leo")] } });
+    // A refund Mateo received takes from both.
+    await record({ type: "money_received", currency: "COP", amount: 60_000, split: { method: "equal", participants: [seat("Mateo"), seat("Ana")] } } as Parameters<typeof record>[0]);
+    // No rate yet: counted apart, not as zero.
+    await record({ currency: "USD", amount: 1_000 });
+    const { totals, list } = await spending();
+    expect(totals).toEqual({ paid: 2_440_000, share: 683_000, trip: 4_372_000, paidPending: 1 });
+    expect(list.find((e) => e.title === "Souvenirs")).toMatchObject({ category: "otro", myPaid: 100_000, myShare: null, includesMe: false });
   });
 
   it("lets a guest join with a personal link and record a pending payment", async () => {

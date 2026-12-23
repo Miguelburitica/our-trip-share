@@ -31,7 +31,7 @@ export function LanguageSelect({ className = "" }: { className?: string }) {
           aria-pressed={l === locale}
           disabled={pending}
           onClick={() => choose(l)}
-          className={`h-9 flex-1 rounded-full px-4 text-[14px] font-semibold transition-colors ${
+          className={`min-h-9 flex-1 rounded-full px-4 text-[14px] font-semibold transition-colors ${
             l === locale ? "bg-surface text-ink shadow-card" : "text-muted"
           }`}
         >

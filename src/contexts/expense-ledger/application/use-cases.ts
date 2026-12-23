@@ -83,6 +83,10 @@ export interface ExpenseDTO {
   shares: Array<{ seatId: SeatId; amount: number; baseAmount: number | null }>;
   /** My share in base units; null if I'm not in it or while the rate is pending. */
   myShare: number | null;
+  /** What I paid out of pocket, in base units; null if I paid none of it or while the rate is pending. */
+  myPaid: number | null;
+  /** Whether I'm among the people who paid (true even while the rate is pending). */
+  paidByMe: boolean;
   /** Whether I'm among the people it's split between. */
   includesMe: boolean;
   /** Returned by a change that R14 held for approval (it isn't saved yet). */
@@ -95,6 +99,7 @@ export interface ExpenseDTO {
 export function toExpenseDTO(expense: Expense, mySeatId: SeatId | null): ExpenseDTO {
   const money = expense.money;
   const mine = mySeatId && money ? money.shareOf(mySeatId) : undefined;
+  const paid = mySeatId ? money?.props.payers.find((p) => p.seatId === mySeatId) : undefined;
   return {
     id: expense.id,
     type: expense.type,
@@ -111,11 +116,38 @@ export function toExpenseDTO(expense: Expense, mySeatId: SeatId | null): Expense
     payers: money?.props.payers.map((p) => ({ seatId: p.seatId, amount: p.amount })) ?? [],
     shares: money?.props.shares.map((s) => ({ seatId: s.seatId, amount: s.amount, baseAmount: s.baseAmount })) ?? [],
     myShare: mine ? mine.baseAmount : null,
+    myPaid: paid ? paid.baseAmount : null,
+    paidByMe: paid !== undefined,
     includesMe: mine !== undefined,
     moneyVersion: expense.moneyVersion,
     createdBy: expense.createdBy,
     receiptCount: expense.toPrimitives().receiptPaths.length,
   };
+}
+
+export interface SpendingDTO {
+  /** What I paid out of pocket. */
+  paid: number;
+  /** What I consumed: my share of every expense I'm in. */
+  share: number;
+  /** What the whole trip cost. */
+  trip: number;
+  /** Expenses I paid that aren't in `paid` yet because they have no rate. */
+  paidPending: number;
+}
+
+/** My totals over a trip's expenses, in base units. Money received (refunds) subtracts; drafts don't count. */
+export function spendingOf(expenses: readonly ExpenseDTO[]): SpendingDTO {
+  const totals: SpendingDTO = { paid: 0, share: 0, trip: 0, paidPending: 0 };
+  for (const e of expenses) {
+    if (e.status !== "complete") continue;
+    const sign = e.type === "money_received" ? -1 : 1;
+    totals.paid += sign * (e.myPaid ?? 0);
+    totals.share += sign * (e.myShare ?? 0);
+    totals.trip += sign * (e.baseAmount ?? 0);
+    if (e.paidByMe && e.ratePending) totals.paidPending++;
+  }
+  return totals;
 }
 
 export interface HeldChangeDTO {

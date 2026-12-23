@@ -209,22 +209,19 @@ Default stance: **trust with transparency.** Anyone in the trip can add and edit
 5. Done. You land on the trip with an invite card: "Envía a cada uno su enlace por WhatsApp".
 
 ### 6.3 Quick add: the hero flow **[MVP]**
-The app opens straight into the **last active trip**. The **＋** in the tab bar opens a full-height sheet with the numeric keypad already showing.
+The app opens straight into the **last active trip**. The **＋** in the tab bar opens a full-height sheet with the amount focused and the phone's own numeric keyboard open.
 
 ```
 ┌ Nuevo gasto ─────────────── ✕ ┐
 │          COP                  │
-│       $ 184.000               │  ← big amount, keypad below
+│       $ 184.000               │  ← big amount, a text field
 │ [Comida][Taxi][Súper][Trago]  │  ← category chips (no keyboard)
-│ [Aloj.][Plan][+ nombre]       │
+│ [Aloj.][Plan][+ Personalizado]│
 │ Pagó   (● Tú) ▾               │
 │ Entre  ●●●●●● Todos (6) ▾     │  ← tap avatar = toggle
 │ [Igual que el último][Carro 1]│  ← smart chips
 │ 30.667 c/u        📷  Hoy ▾    │
-│ ┌ 1 ┬ 2 ┬ 3 ┐                 │
-│ │ 4 │ 5 │ 6 │      [Guardar]  │  ← Save in thumb zone
-│ │ 7 │ 8 │ 9 │                 │
-│ │000│ 0 │ ⌫ │                 │
+│ [          Guardar          ] │  ← stays above the keyboard
 └───────────────────────────────┘
 ```
 
@@ -318,7 +315,7 @@ No "you haven't confirmed X" guilt items.
 | Tab | Content |
 |---|---|
 | **Inicio** | My number + primary action (Pagar / Cobrar). The Pendientes stack. Today's feed. "Snap recibo" shortcut. Trip header with a switcher. |
-| **Gastos** | Grouped by **day** (TripDay). Default filter "Donde estoy"; each row shows **my share** big and the total small. Search; filters by person, category, "con pregunta", drafts. |
+| **Gastos** | Grouped by **day** (TripDay). On top, what I **paid** next to **my share** (also on Inicio). Filters "Donde estoy" (default), "Pagué yo" and "Todos"; each row shows **my share** big and the total small, the other way round in "Pagué yo". Search; filters by person, category, "con pregunta", drafts. |
 | **＋** | Quick-add sheet (§6.3). |
 | **Cuentas** | Plan, mode, vaca, settlement history, "Empezar a liquidar". |
 | **Viaje** | Personas (per-seat invites, roles, merge), trip settings, export, and **module tiles** (Gastos ✓, Fotos — próximamente, Itinerario — próximamente). One module can be pinned into the tab bar later. |
@@ -337,7 +334,7 @@ No "you haven't confirmed X" guilt items.
 
 - **Category chips** with local keyword suggestion when a title is typed (taxi/uber → Transporte, cena/almuerzo → Comida, d1/éxito/olímpica → Súper). ES/EN. **[MVP]**
 - **Saved groups** per trip, created from the split picker ("Guardar como grupo"). **[MVP]**
-- **`000` key** on the keypad for COP. **[MVP]**
+- **Custom category:** "+ Personalizado" asks for a name; it is stored as "Otro" with that title. **[MVP]**
 - **Locale formatting** follows the device (`$184.000` in es-CO). **[MVP]**
 - **Offline:** **[MVP]**
   - Add expenses and snap receipts offline. A "Sin sincronizar (2)" chip is always visible until the queue flushes.
