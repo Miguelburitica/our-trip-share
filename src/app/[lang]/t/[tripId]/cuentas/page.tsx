@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { getI18n } from "@/app/i18n/server";
 import { rich } from "@/app/i18n/rich";
 import { loadTrip } from "../data";
+import { SCREEN_LIFE } from "../screen-life";
 import { CloseTrip, ReopenTrip, StartSettling } from "./lifecycle";
 import { PotSection } from "./pot-section";
 import { SummaryCard } from "./summary-card";
@@ -21,7 +23,13 @@ export default async function Cuentas({
   params: Promise<{ tripId: string }>;
   searchParams: Promise<{ modo?: string; abrir?: string }>;
 }) {
-  const [{ tripId: raw }, { modo, abrir }] = await Promise.all([params, searchParams]);
+  const [{ tripId }, { modo, abrir }] = await Promise.all([params, searchParams]);
+  return <CuentasScreen tripId={tripId} modo={modo} abrir={abrir} />;
+}
+
+async function CuentasScreen({ tripId: raw, modo, abrir }: { tripId: string; modo?: string; abrir?: string }) {
+  "use cache: private";
+  cacheLife(SCREEN_LIFE);
   const [{ c, principal, tripId, trip, nameOf }, i] = await Promise.all([loadTrip(raw), getI18n()]);
   const { t, f, plural, money } = i;
   const copy = t.accounts;

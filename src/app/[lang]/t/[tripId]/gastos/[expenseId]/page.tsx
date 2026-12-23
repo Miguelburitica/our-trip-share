@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { ui } from "@/app/ui/styles";
 import { BigAmount } from "@/app/ui/big-amount";
 import { ExpenseList } from "../expense-list";
@@ -6,6 +7,7 @@ import { notFound } from "next/navigation";
 import { getI18n } from "@/app/i18n/server";
 import { ExpenseId } from "@/shared-kernel/ids";
 import { loadTrip } from "../../data";
+import { SCREEN_LIFE } from "../../screen-life";
 import { DeleteExpenseButton } from "./delete-button";
 import { HeldChanges } from "../../held-changes";
 import { heldItems } from "../../held";
@@ -20,7 +22,13 @@ export default async function DetalleGasto({
   params: Promise<{ tripId: string; expenseId: string }>;
   searchParams: Promise<{ ver?: string }>;
 }) {
-  const [{ tripId: raw, expenseId }, { ver }] = await Promise.all([params, searchParams]);
+  const [{ tripId, expenseId }, { ver }] = await Promise.all([params, searchParams]);
+  return <DetalleScreen tripId={tripId} expenseId={expenseId} ver={ver} />;
+}
+
+async function DetalleScreen({ tripId: raw, expenseId, ver }: { tripId: string; expenseId: string; ver?: string }) {
+  "use cache: private";
+  cacheLife(SCREEN_LIFE);
   const [{ c, principal, tripId, trip, nameOf }, i] = await Promise.all([loadTrip(raw), getI18n()]);
   const { t, f, money } = i;
   const copy = t.expenses.detail;

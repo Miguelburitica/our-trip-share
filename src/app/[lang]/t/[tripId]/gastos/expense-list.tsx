@@ -57,7 +57,7 @@ export async function ExpenseList({ tripId: raw, ver, borrado, selectedId }: { t
 
       <nav aria-label={copy.show} className="flex flex-wrap items-center gap-2">
         {tabs.map((x) => (
-          <Link key={x.href} href={x.href} aria-current={x.on ? "page" : undefined} className={`flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${x.on ? "bg-ink text-bg" : "bg-tint"}`}>
+          <Link key={x.href} href={x.href} prefetch aria-current={x.on ? "page" : undefined} className={`flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${x.on ? "bg-ink text-bg" : "bg-tint"}`}>
             {x.label}
           </Link>
         ))}

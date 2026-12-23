@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { cache } from "react";
 import type { Principal } from "@/contexts/trip-membership/domain/trip";
 import { authClient, serviceClient } from "@/platform/supabase/clients";
 import { PrincipalId } from "@/shared-kernel/ids";
@@ -14,19 +15,32 @@ import { backend, getContainer } from "./server";
 export async function currentPrincipal(): Promise<Principal | null> {
   // Request-time by nature (cookies, token expiry against the clock): never part of a prerender.
   await connection();
+  return sessionPrincipal();
+}
+
+/**
+ * The same answer without `connection()`, for code inside a `'use cache: private'` screen (it may
+ * read cookies there, but not wait for a connection). Once per render.
+ */
+export const sessionPrincipal = cache(async (): Promise<Principal | null> => {
   if (backend() === "memory") return { id: DEMO_PRINCIPAL, kind: "user" };
   const supabase = await authClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return null;
   return { id: PrincipalId(claims.sub), kind: claims.is_anonymous ? "guest" : "user" };
-}
+});
+
+const toSignIn = (next?: string): never => redirect(next ? `/entrar?next=${encodeURIComponent(next)}` : "/entrar");
 
 /** For screens: no session → the sign-in screen. */
 export async function requirePrincipal(next?: string): Promise<Principal> {
-  const principal = await currentPrincipal();
-  if (!principal) redirect(next ? `/entrar?next=${encodeURIComponent(next)}` : "/entrar");
-  return principal;
+  return (await currentPrincipal()) ?? toSignIn(next);
+}
+
+/** `requirePrincipal` for a `'use cache: private'` screen. */
+export async function requireSessionPrincipal(next?: string): Promise<Principal> {
+  return (await sessionPrincipal()) ?? toSignIn(next);
 }
 
 /** For actions that must not hit a wall (create a trip, open a personal link): a guest session if needed. */

@@ -65,6 +65,7 @@ import {
   reopenCheck,
   settlementMembershipReader,
 } from "./context-adapters";
+import { shareable } from "./share-reads";
 
 export interface Container {
   membership: TripMembershipUseCases;
@@ -116,6 +117,9 @@ export interface ContainerOptions {
 export function createContainer(repos: Repositories, opts: ContainerOptions = {}): Container {
   const clock = opts.clock ?? systemClock;
   const ids = opts.ids ?? uuidGenerator;
+  // Every use case asks for the trip, and most for its expenses: one read each inside `sharingReads`.
+  repos.trips.get = shareable(repos.trips.get.bind(repos.trips));
+  repos.expenses.listByTrip = shareable(repos.expenses.listByTrip.bind(repos.expenses));
   const { trips, expenses, splitGroups, receipts, held, settlements, notices, handles, snapshots, reviews, links, pushSubscriptions, albums } = repos;
   const settlement = new SettlementUseCases({
     settlements,

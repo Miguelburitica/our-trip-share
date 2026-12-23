@@ -1,13 +1,16 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import { requirePrincipal } from "@/composition/auth";
+import { requireSessionPrincipal } from "@/composition/auth";
 import { getContainer } from "@/composition/server";
 import { TripId } from "@/shared-kernel/ids";
 import { getI18n } from "@/app/i18n/server";
 
-/** Loads what every trip screen needs, or 404s if the caller isn't a member. */
+/**
+ * Loads what every trip screen needs, or 404s if the caller isn't a member. For screens, which are
+ * `'use cache: private'`: kept by the browser, never by the server.
+ */
 export async function loadTrip(rawTripId: string) {
-  const { id: principal, kind } = await requirePrincipal(`/t/${rawTripId}`);
+  const { id: principal, kind } = await requireSessionPrincipal(`/t/${rawTripId}`);
   const { t } = await getI18n();
   const c = await getContainer();
   const tripId = TripId(rawTripId);

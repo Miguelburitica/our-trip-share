@@ -1,11 +1,13 @@
 import { cache, Suspense } from "react";
 import { currentPrincipal } from "@/composition/auth";
 import { getContainer } from "@/composition/server";
+import { tripVersion } from "@/composition/trip-version";
 import { TripId } from "@/shared-kernel/ids";
 import { getI18n } from "@/app/i18n/server";
 import { OfflineSync } from "@/app/offline/offline-sync";
 import { SideNav } from "@/app/ui/side-nav";
 import { TabBar } from "@/app/ui/tab-bar";
+import { KeepFresh } from "./keep-fresh";
 
 /**
  * Static shell: the tab bar pill (phone) or the side menu (≥1024px) renders instantly; each screen
@@ -30,6 +32,9 @@ export default function TripLayout({
       <Suspense fallback={null}>
         <OfflineSync />
       </Suspense>
+      <Suspense fallback={null}>
+        <TripFreshness params={params} />
+      </Suspense>
       <Suspense
         fallback={
           <div aria-hidden="true" className="fixed inset-x-0 bottom-[22px] z-20 mx-auto h-[68px] w-[calc(100%-32px)] max-w-[448px] rounded-full bg-ink lg:hidden" />
@@ -47,6 +52,14 @@ const navTrip = cache(async (tripId: string) => {
   const trip = principal ? await (await getContainer()).membership.getTrip(principal.id, TripId(tripId)) : null;
   return trip?.ok ? trip.value : null;
 });
+
+/** The version of what's on screen, sent along with it; a refresh sends the new one. */
+async function TripFreshness({ params }: { params: Promise<{ tripId: string }> }) {
+  const { tripId } = await params;
+  const principal = await currentPrincipal();
+  const version = principal ? await tripVersion(await getContainer(), principal.id, TripId(tripId)) : null;
+  return version && <KeepFresh tripId={tripId} version={version} />;
+}
 
 /** A Cerrado trip takes no new expenses, so the "+" goes away. The pages enforce it either way. */
 async function TripTabBar({ params }: { params: Promise<{ tripId: string }> }) {
