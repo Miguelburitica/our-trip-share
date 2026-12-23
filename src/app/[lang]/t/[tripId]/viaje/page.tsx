@@ -164,7 +164,7 @@ export default async function Viaje({
 
           <section aria-label={copy.tools} className="flex flex-col gap-2.5">
             <h2 className="px-1 text-[15px] font-semibold">{copy.tools}</h2>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2.5">
               <div className="rounded-[22px] bg-surface p-4.5 shadow-card">
                 <p className="text-[15px] font-semibold">{copy.toolExpenses}</p>
                 <p className="text-[13px] text-muted">{copy.toolOn}</p>

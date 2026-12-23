@@ -6,8 +6,9 @@ Approved direction for the app UI. Canvas: https://claude.ai/artifact/Y2cDBED2JY
 1. **Air over density.** One big number, one primary action, and at most one pending item per screen. Everything else is summarized ("y 2 más").
 2. **Few colors.** Cool blue-tinted neutrals + navy ink + a single cobalt accent. Hue is never the only signal: labels say "Te deben" / "Debes".
 3. **No borders.** Separation comes from tonal surfaces (sand vs white) and spacing, not lines.
-4. **Lists show *my share*.** One amount per row. Totals, icons and badges only when they carry meaning.
+4. **Lists show *my share*, and say of what.** The share is the row's big amount and the whole expense goes small below it ("de $540.000"). "Pagué yo" flips them. Icons and badges only when they carry meaning.
 5. **Rounded and soft.** Pills for actions, 22–32px radii for surfaces.
+6. **Text can be bigger than we drew it.** Rows wrap, buttons use `min-h` (never a fixed `h`), hero amounts use `BigAmount`, chips wrap. Check new screens at 260px wide.
 
 ## Tokens
 
@@ -30,7 +31,7 @@ A trip pin split in two shares (left `#3D74E6`, right white) on a navy (`ink`) r
 
 ## Type
 - **Figtree** (Google Fonts), weights 400/500/600/700, with system-ui fallback.
-- Hero amount: 44–54px / 700 / −0.03em / tabular numbers.
+- Hero amount: 44–54px / 700 / −0.03em / tabular numbers, shrinking to its card (`BigAmount`).
 - Screen title: 30px / 700. Section label: 14–15px / 600 (muted for day headers).
 - Body/rows: 15px / 600 title + 13px muted subtitle.
 - No display or "quirky" faces.

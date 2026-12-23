@@ -11,6 +11,10 @@ import { ShareDay } from "./resumen-del-dia/share-day";
 import { ReviewCard } from "./review-card";
 import { BalanceBars } from "./balance-bars";
 import { ui } from "@/app/ui/styles";
+import { BigAmount } from "@/app/ui/big-amount";
+import { spendingOf } from "@/contexts/expense-ledger/application/use-cases";
+import { SpendingCard } from "./spending-card";
+import { RowAmount } from "./row-amount";
 
 export default async function Inicio({ params }: { params: Promise<{ tripId: string }> }) {
   const { tripId: raw } = await params;
@@ -81,11 +85,7 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
           <span className="text-[15px] font-medium text-muted">
             {b.myBalance === 0 ? copy.even : owedToMe ? copy.owed : copy.owe}
           </span>
-          <span
-            className={`tabular text-5xl leading-none font-bold tracking-tight ${owedToMe || b.myBalance === 0 ? "" : "text-accent-text"}`}
-          >
-            {money(Math.abs(b.myBalance), b.baseCurrency)}
-          </span>
+          <BigAmount className={owedToMe || b.myBalance === 0 ? "" : "text-accent-text"}>{money(Math.abs(b.myBalance), b.baseCurrency)}</BigAmount>
           <span className="text-sm text-muted">
             {owedToMe
               ? i.list(payers)
@@ -96,7 +96,7 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
             <span className="text-sm font-medium text-ink-2">{f(copy.holdPot, { amount: money(b.pot.cash, b.baseCurrency) })}</span>
           )}
         </div>
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {mine.length > 0 && (
             <Link
               href={mine.length === 1 ? `${base}/cuentas?abrir=${owedToMe ? mine[0].from : mine[0].to}` : `${base}/cuentas`}
@@ -110,6 +110,8 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
           </Link>
         </div>
       </section>
+
+      {expenses.value.length > 0 && <SpendingCard tripId={tripId} currency={b.baseCurrency} spending={spendingOf(expenses.value)} />}
 
       {(pendingForMe.length > 0 || drafts.length > 0 || notices.value.length > 0 || joinRequests > 0 || heldCount > 0) && (
         <section aria-label={copy.forYou} className="flex flex-col gap-3">
@@ -145,11 +147,11 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
               </>
             );
             return (
-            <div key={n.id} role="status" className="flex items-center gap-3.5 rounded-[22px] bg-accent-soft px-4.5 py-4">
+            <div key={n.id} role="status" className="flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-[22px] bg-accent-soft px-4.5 py-4">
               {n.cause.kind === "deleted" ? (
-                <span className="flex min-w-0 flex-1 flex-col">{text}</span>
+                <span className="flex min-w-[min(100%,9rem)] flex-1 flex-col">{text}</span>
               ) : (
-                <Link href={`${base}/gastos/${n.cause.expenseId}`} className="flex min-w-0 flex-1 flex-col">
+                <Link href={`${base}/gastos/${n.cause.expenseId}`} className="flex min-w-[min(100%,9rem)] flex-1 flex-col">
                   {text}
                 </Link>
               )}
@@ -193,17 +195,15 @@ export default async function Inicio({ params }: { params: Promise<{ tripId: str
           </div>
           <div className="flex flex-col rounded-[22px] bg-surface px-4.5 py-1.5 shadow-card">
             {latest.map((e) => (
-              <div key={e.id} className="flex min-h-[60px] items-center justify-between gap-3">
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-[15px] font-semibold">{i.expenseTitle(e)}</span>
+              <div key={e.id} className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-3 py-1.5">
+                <span className="flex min-w-[min(100%,8.5rem)] flex-1 flex-col">
+                  <span className="line-clamp-2 text-[15px] font-semibold">{i.expenseTitle(e)}</span>
                   <span className="text-[13px] text-muted">{nameOf(e.payers[0]?.seatId)}</span>
                 </span>
                 {e.ratePending ? (
                   <span className="text-sm text-muted">{copy.ratePending}</span>
-                ) : e.myShare !== null ? (
-                  <span className="tabular text-[15px] font-semibold">{money(e.myShare, b.baseCurrency)}</span>
                 ) : (
-                  <span className="text-sm text-muted">{copy.notIn}</span>
+                  <RowAmount expense={e} currency={b.baseCurrency} />
                 )}
               </div>
             ))}
@@ -247,7 +247,7 @@ function noticeLines(i: I18n, n: NoticeDTO, by: string, currency: string): { tit
 
 function Chevron() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-none text-muted" aria-hidden="true">
       <path d="m9 18 6-6-6-6" />
     </svg>
   );

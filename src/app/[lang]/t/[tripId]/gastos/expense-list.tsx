@@ -3,7 +3,10 @@ import Link from "next/link";
 import { PendingExpenses } from "@/app/offline/pending-list";
 import { dayKey } from "@/app/ui/money";
 import { getI18n } from "@/app/i18n/server";
+import { spendingOf } from "@/contexts/expense-ledger/application/use-cases";
 import { loadTrip } from "../data";
+import { SpendingCard } from "../spending-card";
+import { RowAmount } from "../row-amount";
 import { ShareDay } from "../resumen-del-dia/share-day";
 
 /**
@@ -12,15 +15,14 @@ import { ShareDay } from "../resumen-del-dia/share-day";
  */
 export async function ExpenseList({ tripId: raw, ver, borrado, selectedId }: { tripId: string; ver?: string; borrado?: string; selectedId?: string }) {
   const [{ c, principal, tripId, trip, nameOf }, i] = await Promise.all([loadTrip(raw), getI18n()]);
-  const { f, money } = i;
+  const { money } = i;
   const copy = i.t.expenses.list;
   const result = await c.ledger.listTripExpenses(principal, tripId);
   if (!result.ok) throw new Error(copy.loadFailed);
   const showAll = ver === "todos";
+  const onlyPaid = ver === "pagados";
   const all = result.value;
-  const visible = showAll ? all : all.filter((e) => e.status === "draft" || e.includesMe);
-  const myTotal = all.reduce((acc, e) => acc + (e.status === "complete" && e.myShare ? e.myShare : 0), 0);
-  const tripTotal = all.reduce((acc, e) => acc + (e.status === "complete" && e.baseAmount ? e.baseAmount * (e.type === "money_received" ? -1 : 1) : 0), 0);
+  const visible = showAll ? all : all.filter((e) => (onlyPaid ? e.paidByMe : e.status === "draft" || e.includesMe));
 
   const groups = new Map<string, typeof visible>();
   for (const e of visible) {
@@ -29,33 +31,36 @@ export async function ExpenseList({ tripId: raw, ver, borrado, selectedId }: { t
   }
   const base = `/t/${tripId}/gastos`;
 
-  const query = showAll ? "?ver=todos" : "";
+  const query = showAll ? "?ver=todos" : onlyPaid ? "?ver=pagados" : "";
+  const tabs = [
+    { href: base, label: copy.whereIAm, on: !showAll && !onlyPaid },
+    { href: `${base}?ver=pagados`, label: copy.iPaid, on: onlyPaid },
+    { href: `${base}?ver=todos`, label: copy.all, on: showAll },
+  ];
 
   return (
     <>
-      <header className="flex flex-col gap-1 px-1">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 px-1">
         <h1 className="text-3xl font-bold tracking-tight">{copy.title}</h1>
-        <p className="text-[15px] text-muted">
-          {f(copy.yourShare, { mine: money(myTotal, trip.baseCurrency), total: money(tripTotal, trip.baseCurrency) })}
-        </p>
+        {all.length > 0 && (
+          <a href={`/t/${tripId}/exportar`} download className="flex min-h-10 items-center text-sm font-semibold text-accent-text">
+            {copy.csv}
+          </a>
+        )}
       </header>
+
+      <SpendingCard tripId={tripId} currency={trip.baseCurrency} spending={spendingOf(all)} showTrip />
 
       <Suspense fallback={null}>
         <PendingExpenses />
       </Suspense>
 
-      <nav aria-label={copy.show} className="flex items-center gap-2">
-        <Link href={base} aria-current={!showAll ? "page" : undefined} className={`flex min-h-10 items-center rounded-full px-4.5 text-sm font-semibold ${!showAll ? "bg-ink text-bg" : "bg-tint"}`}>
-          {copy.whereIAm}
-        </Link>
-        <Link href={`${base}?ver=todos`} aria-current={showAll ? "page" : undefined} className={`flex min-h-10 items-center rounded-full px-4.5 text-sm font-semibold ${showAll ? "bg-ink text-bg" : "bg-tint"}`}>
-          {copy.all}
-        </Link>
-        {all.length > 0 && (
-          <a href={`/t/${tripId}/exportar`} download className="ml-auto flex min-h-10 items-center px-1 text-sm font-semibold text-accent-text">
-            {copy.csv}
-          </a>
-        )}
+      <nav aria-label={copy.show} className="flex flex-wrap items-center gap-2">
+        {tabs.map((x) => (
+          <Link key={x.href} href={x.href} aria-current={x.on ? "page" : undefined} className={`flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${x.on ? "bg-ink text-bg" : "bg-tint"}`}>
+            {x.label}
+          </Link>
+        ))}
       </nav>
 
       {borrado && (
@@ -64,7 +69,7 @@ export async function ExpenseList({ tripId: raw, ver, borrado, selectedId }: { t
         </p>
       )}
 
-      {groups.size === 0 && <p className="px-1 text-muted">{copy.empty}</p>}
+      {groups.size === 0 && <p className="px-1 text-muted">{onlyPaid && all.length > 0 ? copy.emptyPaid : copy.empty}</p>}
 
       {[...groups.entries()].map(([day, items]) => (
         <section key={day} className="flex flex-col gap-2.5">
@@ -76,13 +81,13 @@ export async function ExpenseList({ tripId: raw, ver, borrado, selectedId }: { t
             {items.map((e) => (
               <li
                 key={e.id}
-                className={`relative flex min-h-[62px] items-center justify-between gap-3 ${e.id === selectedId ? "lg:-mx-2.5 lg:rounded-2xl lg:bg-tint lg:px-2.5" : ""}`}
+                className={`relative flex min-h-[62px] flex-wrap items-center justify-between gap-x-3 py-1.5 ${e.id === selectedId ? "lg:-mx-2.5 lg:rounded-2xl lg:bg-tint lg:px-2.5" : ""}`}
               >
-                <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-[min(100%,8.5rem)] flex-1 flex-col">
                   <Link
                     href={`/t/${tripId}/gastos/${e.id}${query}`}
                     aria-current={e.id === selectedId ? "page" : undefined}
-                    className="truncate text-[15px] font-semibold after:absolute after:inset-0"
+                    className="line-clamp-2 text-[15px] font-semibold after:absolute after:inset-0"
                   >
                     {i.expenseTitle(e)}
                   </Link>
@@ -100,13 +105,11 @@ export async function ExpenseList({ tripId: raw, ver, borrado, selectedId }: { t
                   </span>
                 </span>
                 {e.status === "draft" ? (
-                  <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[13px] font-semibold text-accent-text">{copy.noAmount}</span>
+                  <span className="ml-auto rounded-full bg-accent-soft px-2.5 py-1 text-[13px] font-semibold text-accent-text">{copy.noAmount}</span>
                 ) : e.ratePending ? (
-                  <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[13px] font-semibold text-accent-text">{copy.ratePending}</span>
-                ) : e.myShare !== null ? (
-                  <span className="tabular text-[15px] font-semibold">{money(e.myShare, trip.baseCurrency)}</span>
+                  <span className="ml-auto rounded-full bg-accent-soft px-2.5 py-1 text-[13px] font-semibold text-accent-text">{copy.ratePending}</span>
                 ) : (
-                  <span className="text-sm text-muted">{copy.notIn}</span>
+                  <RowAmount expense={e} currency={trip.baseCurrency} show={onlyPaid ? "paid" : "share"} />
                 )}
               </li>
             ))}

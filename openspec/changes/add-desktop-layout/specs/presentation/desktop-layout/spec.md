@@ -31,7 +31,7 @@ At 1024px or more: Inicio SHALL show the balance and "Para ti" beside the latest
 - **THEN** "Más…" is open and "Cómo te pagan" is inside it, not in the left column
 
 ### Requirement: Quick add as a side panel with the keyboard
-At 1024px or more, "Nuevo gasto" SHALL open as a panel on the right over the screen it was opened from, without the on-screen keypad. Typing digits and the decimal mark SHALL enter the amount and Backspace SHALL delete, except while a text field has focus. Enter SHALL save when the expense can be saved, and Escape SHALL close the panel. A receipt photo or PDF SHALL be accepted by dropping it on the panel or pasting it, and read as when picked. On the phone quick add SHALL stay full screen with its keypad.
+At 1024px or more, "Nuevo gasto" SHALL open as a panel on the right over the screen it was opened from. Typing digits and the decimal mark SHALL enter the amount and Backspace SHALL delete, except while a text field has focus. Enter SHALL save when the expense can be saved, and Escape SHALL close the panel. A receipt photo or PDF SHALL be accepted by dropping it on the panel or pasting it, and read as when picked. On the phone quick add SHALL stay full screen.
 
 #### Scenario: Typing an amount
 - **WHEN** Mateo opens "Nuevo gasto" on the Mac from Gastos and types 291500 then presses Enter

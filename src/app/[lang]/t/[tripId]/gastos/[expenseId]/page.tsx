@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ui } from "@/app/ui/styles";
+import { BigAmount } from "@/app/ui/big-amount";
 import { ExpenseList } from "../expense-list";
 import { notFound } from "next/navigation";
 import { getI18n } from "@/app/i18n/server";
@@ -50,7 +51,7 @@ export default async function DetalleGasto({
     </div>
     <main className="flex flex-col gap-6 px-5 pt-5 pb-36 lg:p-0">
       <header className="flex min-h-11 items-center">
-        <Link href={`${base}/gastos`} aria-label={copy.backLabel} className="flex size-11 items-center justify-center rounded-full bg-tint">
+        <Link href={`${base}/gastos${ver === "todos" || ver === "pagados" ? `?ver=${ver}` : ""}`} aria-label={copy.backLabel} className="flex size-11 items-center justify-center rounded-full bg-tint">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="m15 18-6-6 6-6" />
           </svg>
@@ -58,9 +59,10 @@ export default async function DetalleGasto({
       </header>
 
       <section className="flex flex-col gap-1.5 px-1">
-        {i.expenseTitle(e) !== i.category(e.category) && <span className="text-sm font-semibold text-muted">{i.category(e.category)}</span>}
+        {/* A custom name ("Souvenirs") is its own category: no "Otro" above it. */}
+        {e.category !== "otro" && i.expenseTitle(e) !== i.category(e.category) && <span className="text-sm font-semibold text-muted">{i.category(e.category)}</span>}
         <h1 className="text-[26px] leading-tight font-bold tracking-tight">{i.expenseTitle(e)}</h1>
-        <span className="tabular text-[44px] leading-tight font-bold tracking-tight">{e.amount !== null ? money(e.amount, cur) : copy.noAmount}</span>
+        <BigAmount rem={2.75}>{e.amount !== null ? money(e.amount, cur) : copy.noAmount}</BigAmount>
         <span className="text-sm text-muted">
           {e.createdBy === trip.mySeatId
             ? f(copy.addedByYou, { when: i.when(e.occurredAt) })
@@ -127,7 +129,7 @@ export default async function DetalleGasto({
 
       {e.shares.length > 0 && (
         <section aria-label={copy.owes} className="flex flex-col gap-2.5">
-          <div className="flex items-baseline justify-between px-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
             <h2 className="text-sm font-semibold text-muted">{copy.owes}</h2>
             <span className="text-[13px] text-muted">{e.splitMethod === "exact" ? copy.exact : copy.equal}</span>
           </div>
@@ -180,12 +182,12 @@ export default async function DetalleGasto({
 
 function Row(props: { initial: string; name: string; amount: string; mine?: boolean }) {
   return (
-    <li className={`-mx-2 flex min-h-[58px] items-center gap-3 rounded-2xl px-2 ${props.mine ? "bg-accent-soft" : ""}`}>
-      <span className={`flex size-9 items-center justify-center rounded-full text-[13px] font-semibold ${props.mine ? "bg-ink text-bg" : "bg-tint-2"}`}>
+    <li className={`-mx-2 flex min-h-[58px] flex-wrap items-center gap-x-3 rounded-2xl px-2 py-1.5 ${props.mine ? "bg-accent-soft" : ""}`}>
+      <span className={`flex size-9 flex-none items-center justify-center rounded-full text-[13px] font-semibold ${props.mine ? "bg-ink text-bg" : "bg-tint-2"}`}>
         {props.initial}
       </span>
-      <span className={`flex-1 text-[15px] font-semibold ${props.mine ? "text-accent-text" : ""}`}>{props.name}</span>
-      <span className={`tabular text-[15px] font-semibold ${props.mine ? "text-accent-text" : ""}`}>{props.amount}</span>
+      <span className={`min-w-[min(100%,5rem)] flex-1 text-[15px] font-semibold ${props.mine ? "text-accent-text" : ""}`}>{props.name}</span>
+      <span className={`tabular ml-auto text-[15px] font-semibold ${props.mine ? "text-accent-text" : ""}`}>{props.amount}</span>
     </li>
   );
 }

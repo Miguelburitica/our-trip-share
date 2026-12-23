@@ -82,7 +82,7 @@ export function SplitEditor(props: {
           <span aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-tint-2 lg:hidden" />
           <header className="flex items-center justify-between">
             <h2 className="text-[17px] font-semibold">{copy.cta}</h2>
-            <button type="button" onClick={() => dialog.current?.close()} aria-label={t.common.close} className="flex size-11 items-center justify-center rounded-full bg-tint">
+            <button type="button" onClick={() => dialog.current?.close()} aria-label={t.common.close} className="flex size-11 flex-none items-center justify-center rounded-full bg-tint">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                 <path d="M18 6 6 18" />
                 <path d="m6 6 12 12" />
@@ -100,7 +100,7 @@ export function SplitEditor(props: {
                 const units = parseAmount(e.target.value, props.currency);
                 setTotalText(units === null ? "" : whole ? amountInput(units, props.currency) : e.target.value);
               }}
-              className="tabular h-11 w-40 bg-transparent text-right text-[20px] font-bold outline-none disabled:text-ink"
+              className="tabular min-h-11 w-[11ch] min-w-0 bg-transparent text-right text-[20px] font-bold outline-none disabled:text-ink"
             />
           </label>
           <p className="-mt-2 px-1 text-[13px] text-muted">{copy.hint}</p>
@@ -110,7 +110,7 @@ export function SplitEditor(props: {
               const row = rows.find((r) => r.seatId === p.id)!;
               const value = row.included ? (amounts.get(p.id) ?? 0) : null;
               return (
-                <li key={p.id} className="flex min-h-[56px] items-center gap-3">
+                <li key={p.id} className="flex min-h-[56px] flex-wrap items-center gap-x-3 py-1">
                   <button
                     type="button"
                     role="checkbox"
@@ -125,7 +125,7 @@ export function SplitEditor(props: {
                       </svg>
                     )}
                   </button>
-                  <span className={`flex-1 text-[15px] font-semibold ${row.included ? "" : "text-muted"}`}>{p.name}</span>
+                  <span className={`min-w-[min(100%,4.5rem)] flex-1 text-[15px] font-semibold ${row.included ? "" : "text-muted"}`}>{p.name}</span>
                   {row.fixed !== null && (
                     <button type="button" onClick={() => update(p.id, { fixed: null })} className="text-[12px] font-semibold text-accent-text">
                       {copy.equal}
@@ -143,7 +143,7 @@ export function SplitEditor(props: {
                       setTyping({ seatId: p.id, text: e.target.value });
                       update(p.id, { fixed: parseAmount(e.target.value, props.currency) ?? 0 });
                     }}
-                    className={`tabular h-11 w-32 rounded-xl px-3 text-right text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+                    className={`tabular ml-auto min-h-11 w-[calc(11ch+1.5rem)] max-w-full rounded-xl px-3 text-right text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
                       row.fixed !== null ? "bg-accent-soft font-bold text-accent-text" : "bg-tint font-semibold"
                     } disabled:bg-transparent`}
                   />

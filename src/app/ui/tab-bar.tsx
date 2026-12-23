@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useI18n } from "@/app/i18n/client";
+import { openKeyboardEarly } from "./keyboard";
 
 export const icons = {
   inicio: <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
@@ -75,6 +76,7 @@ export function TabBar({ closed = false }: { closed?: boolean }) {
       {!closed && (
         <Link
           href={`${base}/nuevo`}
+          onClick={openKeyboardEarly}
           aria-label={t.common.tabs.add}
           className="flex size-[52px] items-center justify-center rounded-full bg-accent text-white"
         >

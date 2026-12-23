@@ -69,7 +69,7 @@ export function DeviceLinkCard({ next }: { next?: string }) {
           type="button"
           disabled={pending}
           onClick={create}
-          className="flex h-12 items-center justify-center self-start rounded-full bg-tint px-5 text-[15px] font-semibold disabled:opacity-50"
+          className="flex min-h-12 items-center justify-center self-start rounded-full bg-tint px-5 text-[15px] font-semibold disabled:opacity-50"
         >
           {pending ? copy.creating : copy.create}
         </button>

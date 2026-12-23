@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { parseAmount as parseTyped } from "@/app/ui/money";
 import { useI18n } from "@/app/i18n/client";
+import { AmountField } from "./amount-field";
 import { CURRENCIES, isCurrencyCode } from "@/shared-kernel/money/currency";
 import { FxRate } from "@/shared-kernel/money/fx-rate";
 import { queueExpense, syncPending, withTimeout } from "@/app/offline/client";
@@ -12,7 +13,6 @@ import { deleteSplitGroupAction, quoteRateAction, recordExpenseAction, saveSplit
 
 const CATEGORIES = ["comida", "transporte", "super", "tragos", "alojamiento", "planes"] as const;
 
-const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "back"] as const;
 const CURRENCY_CODES = Object.keys(CURRENCIES);
 const decimalsOf = (code: string) => (isCurrencyCode(code) ? CURRENCIES[code].exponent : 0);
 
@@ -80,7 +80,7 @@ export function QuickAdd(props: {
   const i = useI18n();
   const { t, f, plural, money: fmt, parseAmount, parseRate, rateShort } = i;
   const copy = t.add;
-  // What the keypad typed, with "," as the decimal mark whatever the language (only the key's label changes).
+  // The typed amount, with "," as the decimal mark whatever the language (see typedAmount).
   const [digits, setDigits] = useState("");
   // The expense's currency; the trip's (props.currency) unless they pick another.
   const [cur, setCur] = useState(props.currency);
@@ -89,6 +89,8 @@ export function QuickAdd(props: {
   // A rate typed by hand (cash exchanged at a casa de cambio): "1 DOP = 62".
   const [manualRate, setManualRate] = useState<string | null>(null);
   const [category, setCategory] = useState<string>("otro");
+  // "+ Personalizado": the person names it. Stored as category "otro" with this title; null = not chosen.
+  const [custom, setCustom] = useState<string | null>(null);
   const [payerId, setPayerId] = useState(props.mySeatId);
   const [choosingPayer, setChoosingPayer] = useState(false);
   const [selected, setSelected] = useState<string[]>(() => props.presets.participants);
@@ -104,8 +106,7 @@ export function QuickAdd(props: {
   const router = useRouter();
 
   const foreign = cur !== props.currency;
-  const decimals = decimalsOf(cur);
-  const amount = decimals ? (parseTyped(digits, cur) ?? 0) : Number(digits || "0");
+  const amount = parseTyped(digits, cur) ?? 0;
   const rate = quote?.currency === cur ? quote.rate : null;
   const charged = cardCharge === null ? null : parseAmount(cardCharge, props.currency);
   const typedRate = manualRate === null ? null : parseRate(manualRate);
@@ -141,16 +142,9 @@ export function QuickAdd(props: {
       ? f(copy.eachRange, { min: fmt(each, cur), max: fmt(each + 1, cur) })
       : f(copy.each, { amount: fmt(each, cur) });
 
-  const press = (k: (typeof KEYS)[number]) => {
+  const type = (typed: string) => {
     setStatus(null);
-    setDigits((d) => {
-      if (k === "back") return d.slice(0, -1);
-      if (decimals && k === "000") return d.includes(",") ? d : (d || "0") + ",";
-      if (d === "" && (k === "0" || k === "000")) return d;
-      if (decimals && d.includes(",") && d.length - d.indexOf(",") > decimals) return d;
-      const next = d + k;
-      return next.replace(",", "").length > 10 ? d : next;
-    });
+    setDigits(typed);
   };
   const toggle = (id: string) => {
     setStatus(null);
@@ -207,7 +201,11 @@ export function QuickAdd(props: {
         const d = decimalsOf(r.currency ?? cur);
         setDigits(d ? `${Math.floor(r.amount / 10 ** d)},${String(r.amount % 10 ** d).padStart(d, "0")}` : String(r.amount));
       }
-      if (r.category) setCategory(r.category);
+      // A name they already typed wins over what the receipt says.
+      if (r.category && !custom?.trim()) {
+        setCategory(r.category);
+        setCustom(null);
+      }
     } catch {
       // No answer: keep the photo here; it goes up with the expense when there's signal.
       keepOnPhone();
@@ -243,6 +241,7 @@ export function QuickAdd(props: {
     setReceipt(null);
     setCardCharge(null);
     setManualRate(null);
+    setCustom(null);
   };
 
   const save = () =>
@@ -250,6 +249,7 @@ export function QuickAdd(props: {
       // The phone names the expense, so saving it again (offline retries) never duplicates it.
       const clientId = crypto.randomUUID();
       const createdAt = new Date().toISOString();
+      const title = custom?.trim() || receipt?.title || undefined;
       const input = {
         amount,
         currency: cur,
@@ -258,9 +258,9 @@ export function QuickAdd(props: {
         category,
         payerSeatId: payer.id,
         participantIds: selected,
-        title: receipt?.title ?? undefined,
+        title,
       };
-      const what = receipt?.title ?? i.category(category);
+      const what = title ?? i.category(category);
       const queue = async () => {
         await queueExpense({
           id: clientId,
@@ -295,36 +295,39 @@ export function QuickAdd(props: {
       }
     });
 
-  // On the Mac (≥1024px) the keyboard replaces the keypad: digits and the decimal mark type the
-  // amount, Enter saves, Escape closes, and a pasted receipt is read like a picked one.
+  // The amount has the focus from the start, so the phone shows its own keyboard. On the Mac
+  // (≥1024px) typing anywhere goes to the amount, Enter saves, Escape closes, and a pasted receipt is
+  // read like a picked one.
   const close = () => (props.overlay ? router.back() : router.push(`/t/${props.tripId}`));
-  const live = useRef({ press, save, scan, close, cannotSave, decimals });
+  const live = useRef({ save, scan, close, cannotSave });
   useEffect(() => {
-    live.current = { press, save, scan, close, cannotSave, decimals };
+    live.current = { save, scan, close, cannotSave };
   });
   const panel = useRef<HTMLElement>(null);
+  const amountField = useRef<HTMLInputElement>(null);
+  const customField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 1024px)");
-    // Keys go to the panel, not to the link that opened it.
-    if (wide.matches) panel.current?.focus();
+    amountField.current?.focus({ preventScroll: true });
     const typing = (el: EventTarget | null) =>
       el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
     const onKey = (e: KeyboardEvent) => {
       if (!wide.matches || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = live.current;
+      const amount = amountField.current;
       if (e.key === "Escape") {
         e.preventDefault();
         k.close();
-        return;
-      }
-      if (typing(e.target)) return;
-      if (/^[0-9]$/.test(e.key)) k.press(e.key as (typeof KEYS)[number]);
-      else if ((e.key === "," || e.key === ".") && k.decimals) k.press("000");
-      else if (e.key === "Backspace") k.press("back");
-      else if (e.key === "Enter" && !(e.target instanceof Element && panel.current?.contains(e.target) && e.target.closest("button, a"))) {
+      } else if (e.key === "Enter") {
+        const own = e.target === amount || e.target === customField.current;
+        if (!own && (typing(e.target) || (e.target instanceof Element && panel.current?.contains(e.target) && e.target.closest("button, a")))) return;
+        e.preventDefault();
         if (!k.cannotSave) k.save();
-      } else return;
-      e.preventDefault();
+      } else if (amount && !typing(e.target) && /^([0-9.,]|Backspace)$/.test(e.key)) {
+        // Focus moves before the key lands, so the field itself takes it.
+        amount.focus({ preventScroll: true });
+        amount.setSelectionRange(amount.value.length, amount.value.length);
+      }
     };
     const onPaste = (e: ClipboardEvent) => {
       const file = e.clipboardData?.files[0];
@@ -332,13 +335,30 @@ export function QuickAdd(props: {
       e.preventDefault();
       void live.current.scan(file);
     };
+    // The phone's keyboard covers the bottom of the page: end the sheet above it so Guardar stays in reach.
+    const view = window.visualViewport;
+    const fit = () => {
+      if (!view || !panel.current) return;
+      const covered = view.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - view.height - view.offsetTop);
+      panel.current.style.bottom = `${covered}px`;
+    };
+    fit();
+    view?.addEventListener("resize", fit);
+    view?.addEventListener("scroll", fit);
     window.addEventListener("keydown", onKey);
     window.addEventListener("paste", onPaste);
     return () => {
+      view?.removeEventListener("resize", fit);
+      view?.removeEventListener("scroll", fit);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("paste", onPaste);
     };
   }, []);
+  /** "Listo" on the phone's keyboard hides it; on the Mac Enter saves (above). */
+  const hideKeyboard = () => {
+    if (window.matchMedia("(min-width: 1024px)").matches) return;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
   const closeLink = (e: React.MouseEvent) => {
     if (!props.overlay || !window.matchMedia("(min-width: 1024px)").matches) return;
     e.preventDefault();
@@ -358,15 +378,15 @@ export function QuickAdd(props: {
         e.preventDefault();
         void scan(file);
       }}
-      className="fixed inset-0 z-30 mx-auto flex max-w-[480px] lg:inset-y-0 lg:right-0 lg:left-auto lg:mx-0 lg:w-[560px] lg:max-w-none lg:rounded-l-[32px] lg:outline-none lg:px-10 lg:pt-8 flex-col gap-4 overflow-y-auto bg-bg px-5 pt-5 pb-6 *:shrink-0 [@media(max-height:860px)]:gap-2.5 [@media(max-height:860px)]:pt-3 [@media(max-height:860px)]:pb-4">
-      <header className="flex min-h-11 items-center justify-between">
-        <Link href={`/t/${props.tripId}`} onClick={closeLink} aria-label={t.common.close} className="flex size-11 items-center justify-center rounded-full bg-tint">
+      className="fixed inset-0 z-30 mx-auto flex max-w-[480px] lg:inset-y-0 lg:right-0 lg:left-auto lg:mx-0 lg:w-[560px] lg:max-w-none lg:rounded-l-[32px] lg:outline-none lg:px-10 lg:pt-8 flex-col gap-4 overflow-x-hidden overflow-y-auto bg-bg px-5 pt-4 *:shrink-0">
+      <header className="flex min-h-11 items-center justify-between gap-2">
+        <Link href={`/t/${props.tripId}`} onClick={closeLink} aria-label={t.common.close} className="flex size-11 flex-none items-center justify-center rounded-full bg-tint">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="M18 6 6 18" />
             <path d="m6 6 12 12" />
           </svg>
         </Link>
-        <h1 className="text-[17px] font-semibold">{copy.title}</h1>
+        <h1 className="min-w-0 text-center text-[17px] font-semibold">{copy.title}</h1>
         <label className="relative flex min-h-11 items-center gap-1 rounded-full bg-tint px-3.5 text-sm font-semibold">
           {cur}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
@@ -387,14 +407,12 @@ export function QuickAdd(props: {
         </label>
       </header>
 
-      <div className="flex flex-col items-center gap-1.5 py-2 [@media(max-height:860px)]:py-0">
-        <output aria-live="polite" className={`tabular text-[54px] leading-tight [@media(max-height:860px)]:text-[44px] font-bold tracking-tight ${amount ? "" : "text-placeholder"}`}>
-          {fmt(amount, cur)}
-        </output>
+      <div className="flex flex-col items-center gap-1.5 py-1">
+        <AmountField ref={amountField} typed={digits} currency={cur} label={copy.amount} onType={type} onDone={hideKeyboard} />
         {foreign && (
           <span className="flex flex-wrap items-center justify-center gap-x-2 text-[13px] text-muted">
             {cardCharge !== null ? (
-              <label className="flex items-center gap-1.5 font-semibold text-ink">
+              <label className="flex flex-wrap items-center justify-center gap-1.5 font-semibold text-ink">
                 {copy.cardCharged}
                 <input
                   inputMode="decimal"
@@ -407,7 +425,7 @@ export function QuickAdd(props: {
                 />
               </label>
             ) : manualRate !== null ? (
-              <label className="flex items-center gap-1.5 font-semibold text-ink">
+              <label className="flex flex-wrap items-center justify-center gap-1.5 font-semibold text-ink">
                 1 {cur} =
                 <input
                   inputMode="decimal"
@@ -496,7 +514,7 @@ export function QuickAdd(props: {
             type="button"
             disabled={scanning}
             onClick={() => photoInput.current?.click()}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-tint px-3.5 text-[13px] font-semibold disabled:opacity-60"
+            className="flex min-h-9 items-center gap-1.5 rounded-full bg-tint px-3.5 py-1.5 text-[13px] font-semibold disabled:opacity-60"
           >
             <CameraIcon />
             {scanning ? copy.reading : copy.photo}
@@ -505,18 +523,49 @@ export function QuickAdd(props: {
         {receipt?.note && !amount && <span className="text-[13px] font-medium text-accent-text">{receipt.note}</span>}
       </div>
 
-      <div role="group" aria-label={copy.category} className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
+      <div role="group" aria-label={copy.category} className="flex flex-wrap gap-2">
         {CATEGORIES.map((id) => (
           <button
             key={id}
             type="button"
             aria-pressed={category === id}
-            onClick={() => setCategory(category === id ? "otro" : id)}
-            className={`min-h-[42px] flex-none rounded-full px-4 text-sm font-semibold ${category === id ? "bg-ink text-bg" : "bg-tint"}`}
+            onClick={() => {
+              setCategory(category === id ? "otro" : id);
+              setCustom(null);
+            }}
+            className={`min-h-[42px] rounded-full px-4 text-sm font-semibold ${category === id ? "bg-ink text-bg" : "bg-tint"}`}
           >
             {i.category(id)}
           </button>
         ))}
+        <button
+          type="button"
+          data-custom
+          aria-pressed={custom !== null}
+          onClick={() => {
+            setCategory("otro");
+            setCustom(custom === null ? "" : null);
+          }}
+          className={`min-h-[42px] rounded-full px-4 text-sm font-semibold ${custom !== null ? "bg-ink text-bg" : "border-[1.5px] border-dashed border-dashed text-muted"}`}
+        >
+          {copy.custom}
+        </button>
+        {custom !== null && (
+          <input
+            ref={customField}
+            autoFocus
+            value={custom}
+            onChange={(e) => setCustom(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) hideKeyboard();
+            }}
+            maxLength={40}
+            enterKeyHint="done"
+            placeholder={copy.customPlaceholder}
+            aria-label={copy.customLabel}
+            className="min-h-12 w-full rounded-2xl bg-tint px-4 text-[16px] font-semibold outline-none placeholder:font-normal placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+          />
+        )}
       </div>
 
       {choosingPayer ? (
@@ -554,9 +603,9 @@ export function QuickAdd(props: {
         type="button"
         aria-label={f(copy.paidChange, { paid: payer.id === props.mySeatId ? copy.paidYou : f(copy.paidBy, { name: payer.name }) })}
         onClick={() => setChoosingPayer(true)}
-        className="flex min-h-[50px] items-center gap-2.5 rounded-full bg-tint py-1.5 pr-4 pl-1.5 text-left"
+        className="flex min-h-[50px] items-center gap-2.5 rounded-[26px] bg-tint py-1.5 pr-4 pl-1.5 text-left"
       >
-        <span className="flex size-[38px] items-center justify-center rounded-full bg-ink text-[13px] font-semibold text-bg">{payer.initials}</span>
+        <span className="flex size-[38px] flex-none items-center justify-center rounded-full bg-ink text-[13px] font-semibold text-bg">{payer.initials}</span>
         <span className="text-[15px] font-semibold">{payer.id === props.mySeatId ? copy.paidYou : f(copy.paidBy, { name: payer.name })}</span>
         {potPays ? (
           <span className={`ml-auto text-[13px] ${potShort ? "font-semibold text-accent-text" : "text-muted"}`}>
@@ -570,22 +619,22 @@ export function QuickAdd(props: {
       </button>
       )}
 
-      <section className="flex flex-col gap-3 rounded-3xl bg-surface p-4 shadow-card [@media(max-height:860px)]:gap-2 [@media(max-height:860px)]:py-3">
-        <div className="flex items-baseline justify-between">
+      <section className="flex flex-col gap-3 rounded-3xl bg-surface p-4 shadow-card">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <span className="text-[15px] font-semibold">{splitLabel}</span>
           <span className="tabular text-sm text-muted">{perPerson}</span>
         </div>
-        <div role="group" aria-label={copy.whoIsIn} className="flex justify-between">
+        <div role="group" aria-label={copy.whoIsIn} className="grid grid-cols-[repeat(auto-fit,minmax(3.125rem,1fr))] gap-y-3">
           {props.people.map((p) => {
             const on = selected.includes(p.id);
             return (
-              <button key={p.id} type="button" aria-pressed={on} aria-label={p.id === props.mySeatId ? (on ? copy.removeYou : copy.addYou) : f(on ? copy.removePerson : copy.addPerson, { name: p.name })} onClick={() => toggle(p.id)} className="flex w-[50px] flex-col items-center gap-1.5">
+              <button key={p.id} type="button" aria-pressed={on} aria-label={p.id === props.mySeatId ? (on ? copy.removeYou : copy.addYou) : f(on ? copy.removePerson : copy.addPerson, { name: p.name })} onClick={() => toggle(p.id)} className="flex min-w-0 flex-col items-center gap-1.5">
                 <span
                   className={`flex size-11 items-center justify-center rounded-full text-sm font-semibold ${on ? "bg-ink text-bg" : "border-[1.5px] border-dashed border-dashed bg-surface text-muted"}`}
                 >
                   {p.initials}
                 </span>
-                <span className={`text-xs ${on ? "font-semibold" : "text-muted"}`}>{p.name}</span>
+                <span className={`max-w-full truncate text-xs ${on ? "font-semibold" : "text-muted"}`}>{p.name}</span>
               </button>
             );
           })}
@@ -653,26 +702,10 @@ export function QuickAdd(props: {
         {groupError && <span role="alert" className="text-[13px] font-medium text-accent-text">{groupError}</span>}
       </section>
 
-      <div role="group" aria-label={copy.keypad} className="mt-auto grid grid-cols-3 lg:hidden gap-1.5 [@media(max-height:860px)]:gap-1">
-        {KEYS.map((k) => (
-          <button key={k} type="button" onClick={() => press(k)} aria-label={k === "back" ? copy.backspace : k === "000" && decimals ? copy.decimal : k} className="flex h-12 items-center justify-center rounded-2xl text-2xl font-medium active:bg-tint [@media(max-height:860px)]:h-10">
-            {k === "back" ? (
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" />
-                <path d="m12 9 6 6" />
-                <path d="m18 9-6 6" />
-              </svg>
-            ) : k === "000" && decimals ? (
-              i.locale === "en" ? "." : ","
-            ) : (
-              k
-            )}
-          </button>
-        ))}
-      </div>
-
+      {/* Always in reach: it sticks to the bottom of the sheet, above the keyboard. */}
+      <div className="sticky bottom-0 -mx-5 mt-auto flex flex-col gap-2 bg-bg px-5 pt-2 pb-5 lg:-mx-10 lg:px-10">
       {status?.kind === "saved" || status?.kind === "queued" ? (
-        <div role="status" className="flex min-h-14 lg:mt-auto items-center justify-between gap-2.5 rounded-full bg-ink py-1.5 pr-1.5 pl-5.5 text-bg">
+        <div role="status" className="flex min-h-14 items-center justify-between gap-2.5 rounded-[28px] bg-ink py-1.5 pr-1.5 pl-5.5 text-bg">
           <span className="text-[15px] font-medium">{status.kind === "queued"
               ? copy.queued
               : status.held
@@ -680,7 +713,7 @@ export function QuickAdd(props: {
                 : status.paidBy
                   ? f(copy.savedPaidBy, { name: status.paidBy })
                   : copy.saved}</span>
-          <Link href={`/t/${props.tripId}/gastos`} className="flex min-h-11 items-center rounded-full bg-ink-2 px-4.5 text-sm font-semibold">
+          <Link href={`/t/${props.tripId}/gastos`} className="flex min-h-11 flex-none items-center rounded-full bg-ink-2 px-4.5 text-sm font-semibold">
             {copy.seeExpenses}
           </Link>
         </div>
@@ -689,12 +722,13 @@ export function QuickAdd(props: {
           type="button"
           disabled={cannotSave}
           onClick={save}
-          className={`min-h-14 rounded-full text-[17px] font-semibold lg:mt-auto [@media(max-height:860px)]:min-h-12 ${cannotSave ? "bg-tint-2 text-muted" : "bg-accent text-white"}`}
+          className={`min-h-14 rounded-full text-[17px] font-semibold ${cannotSave ? "bg-tint-2 text-muted" : "bg-accent text-white"}`}
         >
           {pending ? t.common.saving : t.common.save}
         </button>
       )}
       <p className="hidden text-center text-[13px] text-muted lg:block">{copy.keyboardHint}</p>
+      </div>
     </main>
     </>
   );

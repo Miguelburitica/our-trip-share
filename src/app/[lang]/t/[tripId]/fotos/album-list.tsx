@@ -75,14 +75,14 @@ export function AlbumList({ tripId, albums }: { tripId: string; albums: AlbumIte
             </span>
           </div>
           <div className="flex gap-2">
-            <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex h-11 flex-1 items-center justify-center rounded-full bg-accent text-[15px] font-semibold text-white">
+            <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-accent text-[15px] font-semibold text-white">
               {copy.open}
             </a>
-            <button type="button" onClick={() => share(a)} className="h-11 rounded-full bg-tint px-4 text-[14px] font-semibold">
+            <button type="button" onClick={() => share(a)} className="min-h-11 rounded-full bg-tint px-4 text-[14px] font-semibold">
               {copied === a.id ? copy.copied : copy.share}
             </button>
             {a.canRemove && (
-              <button type="button" onClick={() => remove(a)} disabled={pending} aria-label={f(copy.removeLabel, { name: nameOf(a) })} className="h-11 px-2 text-[14px] font-semibold text-muted">
+              <button type="button" onClick={() => remove(a)} disabled={pending} aria-label={f(copy.removeLabel, { name: nameOf(a) })} className="min-h-11 px-2 text-[14px] font-semibold text-muted">
                 {copy.remove}
               </button>
             )}
